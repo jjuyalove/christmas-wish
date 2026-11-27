@@ -1,0 +1,2207 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>크리스마스 소원 거리 - 실시간 인터랙티브 앱</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #070b16;
+            color: #f8fafc;
+        }
+        .font-jua {
+            font-family: 'Jua', sans-serif;
+        }
+        /* 반투명 유리 패널 효과 */
+        .glass-panel {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.14);
+        }
+        /* 채팅창 전용 반투명 스타일 */
+        .chat-glass-light {
+            background: rgba(15, 23, 42, 0.35);
+            backdrop-filter: blur(6px);
+            -webkit-backdrop-filter: blur(6px);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+        .chat-glass-medium {
+            background: rgba(15, 23, 42, 0.58);
+            backdrop-filter: blur(8px);
+            -webkit-backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+        }
+        .chat-glass-dark {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+        }
+        /* 스크롤바 깔끔하게 처리 */
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.25);
+            border-radius: 9999px;
+        }
+        /* 둥실둥실 떠다니는 프리뷰 애니메이션 */
+        @keyframes floatSlow {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-6px); }
+        }
+        .animate-float {
+            animation: floatSlow 2.6s ease-in-out infinite;
+        }
+    </style>
+</head>
+<body class="relative w-full h-full overflow-hidden">
+
+    <!-- 상단 알림 토스트 메시지 -->
+    <div id="toast-box" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none transition-all duration-300 opacity-0 -translate-y-4">
+        <div id="toast-msg" class="px-5 py-3 rounded-full bg-amber-400 text-slate-950 font-bold text-base shadow-xl border border-amber-200 whitespace-nowrap">
+            알림 메시지
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- STEP 1: 이름 입력 및 역할 선택 (입장 화면)      -->
+    <!-- ========================================== -->
+    <section id="step-login" class="w-full h-full flex flex-col items-center justify-center p-4 sm:p-6 z-30 bg-gradient-to-b from-[#070b16] via-[#101935] to-[#172447]">
+        <div class="w-full max-w-md glass-panel rounded-[2rem] p-6 sm:p-8 shadow-2xl text-center space-y-6 border border-amber-300/25">
+            <div class="space-y-2">
+                <div class="inline-flex items-center justify-center w-20 h-20 rounded-3xl bg-amber-400/15 border border-amber-300/30 text-5xl mb-1 shadow-inner animate-float">
+                    🎄
+                </div>
+                <h1 class="text-3xl sm:text-4xl font-jua text-amber-300 tracking-wide">크리스마스 소원 거리</h1>
+                <p class="text-base sm:text-lg text-slate-200 leading-relaxed">
+                    나만의 캐릭터로 밤거리를 거닐며<br>하늘에 소원 등불을 띄워보세요
+                </p>
+            </div>
+
+            <!-- 역할 선택 (학생 / 강사) -->
+            <div class="space-y-2 text-left">
+                <label class="text-sm font-bold text-slate-300 ml-1">참여 방식 선택</label>
+                <div class="grid grid-cols-2 gap-2.5 p-1.5 bg-slate-950/80 rounded-2xl border border-white/10">
+                    <button type="button" id="role-student-btn" onclick="selectRole('student')" class="py-3.5 rounded-xl text-base sm:text-lg font-bold transition-all bg-amber-400 text-slate-950 shadow-md">
+                        ⛄ 학생 입장
+                    </button>
+                    <button type="button" id="role-teacher-btn" onclick="selectRole('teacher')" class="py-3.5 rounded-xl text-base sm:text-lg font-bold transition-all text-slate-300 hover:text-white">
+                        🎅 강사 모드
+                    </button>
+                </div>
+            </div>
+
+            <!-- 이름 입력 -->
+            <div class="space-y-2 text-left">
+                <label class="text-sm font-bold text-slate-300 ml-1">내 이름 (닉네임)</label>
+                <input type="text" id="username-input" maxlength="10" placeholder="여기에 이름을 입력하세요" 
+                    onkeydown="if(event.key==='Enter') goToCharacterStep()"
+                    class="w-full px-4 py-4 rounded-2xl bg-slate-950/90 border-2 border-slate-600 text-white placeholder-slate-400 focus:outline-none focus:border-amber-400 text-xl font-bold text-center">
+            </div>
+
+            <button type="button" onclick="goToCharacterStep()" 
+                class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-bold text-xl shadow-xl hover:brightness-110 active:scale-95 transition-all">
+                다음: 캐릭터 만들기 👉
+            </button>
+            
+            <p id="sync-status-text" class="text-sm font-medium text-emerald-400 flex items-center justify-center gap-2 pt-1">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                실시간 광장 연결 준비됨
+            </p>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- STEP 2: 캐릭터 선택 또는 직접 그리기 (모바일 최적화) -->
+    <!-- ========================================== -->
+    <section id="step-character" class="hidden w-full h-full flex flex-col justify-between p-3 sm:p-5 z-30 bg-gradient-to-b from-[#090e1d] to-[#14203e] overflow-y-auto">
+        <!-- 상단 헤더 -->
+        <div class="flex items-center justify-between max-w-md mx-auto w-full pt-1 shrink-0">
+            <button type="button" onclick="backToLogin()" class="px-4 py-2.5 rounded-2xl glass-panel text-base font-bold text-slate-100 hover:bg-slate-800 active:scale-95">
+                ← 이전
+            </button>
+            <h2 class="font-jua text-2xl text-amber-300">내 캐릭터 꾸미기</h2>
+            <span id="display-user-badge" class="px-3.5 py-1.5 rounded-full bg-amber-400/20 border border-amber-300/40 text-sm sm:text-base text-amber-200 font-bold">
+                닉네임
+            </span>
+        </div>
+
+        <!-- 모드 전환 탭 (기본 캐릭터 꾸미기 vs 직접 그리기) -->
+        <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-950/90 rounded-2xl max-w-md mx-auto w-full my-2 shrink-0 border border-white/10">
+            <button type="button" id="tab-olaf" onclick="switchCharMode('preset')" class="py-3 rounded-xl text-base font-bold bg-sky-400 text-slate-950 shadow transition-all">
+                🧸 기본 캐릭터
+            </button>
+            <button type="button" id="tab-draw" onclick="switchCharMode('draw')" class="py-3 rounded-xl text-base font-bold text-slate-200 hover:text-white transition-all">
+                🎨 직접 그리기
+            </button>
+        </div>
+
+        <!-- 중앙 미리보기 & 그리기 영역 -->
+        <div class="flex-1 flex flex-col items-center justify-center min-h-0 my-1">
+            <!-- 1) 기본 캐릭터 프리뷰 & 파츠 커스터마이징 -->
+            <div id="olaf-preview-container" class="flex flex-col items-center justify-between p-4 glass-panel rounded-3xl w-full max-w-md space-y-3 border border-white/15">
+                <!-- 캐릭터 타입 선택 -->
+                <div class="grid grid-cols-3 gap-2 w-full">
+                    <button type="button" onclick="setPresetModel('olaf')" id="model-btn-olaf" class="py-2.5 px-2 rounded-xl text-sm sm:text-base font-bold bg-amber-400 text-slate-950 shadow transition-all">
+                        ⛄ 울라프
+                    </button>
+                    <button type="button" onclick="setPresetModel('minecraft')" id="model-btn-minecraft" class="py-2.5 px-2 rounded-xl text-sm sm:text-base font-bold bg-slate-800 text-slate-200 hover:text-white transition-all">
+                        🧊 마크 블록
+                    </button>
+                    <button type="button" onclick="setPresetModel('roblox')" id="model-btn-roblox" class="py-2.5 px-2 rounded-xl text-sm sm:text-base font-bold bg-slate-800 text-slate-200 hover:text-white transition-all">
+                        🧱 로블록스
+                    </button>
+                </div>
+
+                <!-- 캐릭터 실시간 프리뷰 캔버스 -->
+                <div class="relative flex items-center justify-center bg-slate-950/60 rounded-2xl w-full py-2 border border-white/10">
+                    <canvas id="olaf-preview-canvas" width="180" height="165" class="w-40 h-36 animate-float"></canvas>
+                </div>
+
+                <!-- 표정 & 장식 & 테마색 컨트롤 -->
+                <div class="w-full space-y-2.5 text-sm sm:text-base">
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-200 font-bold w-14 shrink-0">표정</span>
+                        <div class="grid grid-cols-4 gap-1.5 flex-1">
+                            <button type="button" onclick="setPresetFace('happy')" id="face-btn-happy" class="py-2 rounded-xl bg-sky-500/30 border border-sky-400 text-white font-bold">😊 활짝</button>
+                            <button type="button" onclick="setPresetFace('wink')" id="face-btn-wink" class="py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold">😉 윙크</button>
+                            <button type="button" onclick="setPresetFace('cool')" id="face-btn-cool" class="py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold">😎 선글</button>
+                            <button type="button" onclick="setPresetFace('surprised')" id="face-btn-surprised" class="py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold">😮 깜짝</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2">
+                        <span class="text-slate-200 font-bold w-14 shrink-0">장식</span>
+                        <div class="grid grid-cols-4 gap-1.5 flex-1">
+                            <button type="button" onclick="setPresetHat('none')" id="hat-btn-none" class="py-2 rounded-xl bg-sky-500/30 border border-sky-400 text-white font-bold">없음</button>
+                            <button type="button" onclick="setPresetHat('santa')" id="hat-btn-santa" class="py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold">🎅 산타</button>
+                            <button type="button" onclick="setPresetHat('rudolph')" id="hat-btn-rudolph" class="py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold">🦌 루돌프</button>
+                            <button type="button" onclick="setPresetHat('crown')" id="hat-btn-crown" class="py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold">👑 왕관</button>
+                        </div>
+                    </div>
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <span class="text-slate-200 font-bold w-14 shrink-0">색상</span>
+                        <div class="flex items-center justify-between flex-1 px-1">
+                            <button type="button" onclick="setPresetOutfitColor('#38bdf8')" class="w-8 h-8 rounded-full bg-sky-400 border-2 border-white shadow"></button>
+                            <button type="button" onclick="setPresetOutfitColor('#ef4444')" class="w-8 h-8 rounded-full bg-red-500 border-2 border-white/50 shadow"></button>
+                            <button type="button" onclick="setPresetOutfitColor('#22c55e')" class="w-8 h-8 rounded-full bg-green-500 border-2 border-white/50 shadow"></button>
+                            <button type="button" onclick="setPresetOutfitColor('#facc15')" class="w-8 h-8 rounded-full bg-yellow-400 border-2 border-white/50 shadow"></button>
+                            <button type="button" onclick="setPresetOutfitColor('#a855f7')" class="w-8 h-8 rounded-full bg-purple-500 border-2 border-white/50 shadow"></button>
+                            <button type="button" onclick="setPresetOutfitColor('#f97316')" class="w-8 h-8 rounded-full bg-orange-500 border-2 border-white/50 shadow"></button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2) 직접 그리기 캔버스 -->
+            <div id="draw-container" class="hidden flex flex-col items-center w-full max-w-md glass-panel p-3.5 rounded-3xl border border-white/15">
+                <!-- 상단 그리기 도구 바 -->
+                <div class="grid grid-cols-5 gap-1.5 w-full mb-2.5 text-sm font-bold">
+                    <button type="button" onclick="setDrawTool('pen')" id="tool-btn-pen" class="py-2.5 rounded-xl bg-amber-400 text-slate-950 shadow transition-all">
+                        ✏️ 펜
+                    </button>
+                    <button type="button" onclick="setDrawTool('fill')" id="tool-btn-fill" class="py-2.5 rounded-xl bg-slate-800 text-slate-100 hover:bg-slate-700 transition-all">
+                        🪣 채움
+                    </button>
+                    <button type="button" onclick="setDrawTool('eraser')" id="tool-btn-eraser" class="py-2.5 rounded-xl bg-slate-800 text-slate-100 hover:bg-slate-700 transition-all">
+                        🧽 지움
+                    </button>
+                    <button type="button" onclick="stampShape('circle')" class="py-2.5 rounded-xl bg-slate-800 text-sky-300 hover:bg-slate-700 active:scale-95">
+                        ⭕ 원
+                    </button>
+                    <button type="button" onclick="undoDraw()" class="py-2.5 rounded-xl bg-slate-800 text-amber-300 hover:bg-slate-700 active:scale-95">
+                        ↩️ 취소
+                    </button>
+                </div>
+
+                <div class="relative bg-slate-900/90 rounded-2xl p-1.5 border-2 border-dashed border-amber-300/60 shadow-inner">
+                    <div class="absolute inset-3 rounded-full border border-dashed border-white/15 pointer-events-none flex items-center justify-center">
+                        <span class="text-sm text-white/40 font-bold">여기에 그려보세요</span>
+                    </div>
+                    <canvas id="draw-canvas" width="210" height="190" class="relative z-10 rounded-xl touch-none cursor-crosshair bg-transparent"></canvas>
+                </div>
+
+                <!-- 확장 색상 팔레트 & 전체 지우기 -->
+                <div class="flex items-center justify-between w-full mt-3 gap-2">
+                    <div class="flex flex-wrap items-center gap-1.5" id="color-palette">
+                        <button type="button" onclick="setBrushColor('#ffffff')" class="w-7 h-7 rounded-full bg-white border-2 border-amber-400 scale-110 transition-transform" data-color="#ffffff"></button>
+                        <button type="button" onclick="setBrushColor('#ef4444')" class="w-7 h-7 rounded-full bg-red-500 border-2 border-transparent transition-transform" data-color="#ef4444"></button>
+                        <button type="button" onclick="setBrushColor('#22c55e')" class="w-7 h-7 rounded-full bg-green-500 border-2 border-transparent transition-transform" data-color="#22c55e"></button>
+                        <button type="button" onclick="setBrushColor('#facc15')" class="w-7 h-7 rounded-full bg-yellow-400 border-2 border-transparent transition-transform" data-color="#facc15"></button>
+                        <button type="button" onclick="setBrushColor('#38bdf8')" class="w-7 h-7 rounded-full bg-sky-400 border-2 border-transparent transition-transform" data-color="#38bdf8"></button>
+                        <button type="button" onclick="setBrushColor('#f97316')" class="w-7 h-7 rounded-full bg-orange-500 border-2 border-transparent transition-transform" data-color="#f97316"></button>
+                        <button type="button" onclick="setBrushColor('#ec4899')" class="w-7 h-7 rounded-full bg-pink-500 border-2 border-transparent transition-transform" data-color="#ec4899"></button>
+                        <button type="button" onclick="setBrushColor('#a855f7')" class="w-7 h-7 rounded-full bg-purple-500 border-2 border-transparent transition-transform" data-color="#a855f7"></button>
+                        <button type="button" onclick="setBrushColor('#92400e')" class="w-7 h-7 rounded-full bg-amber-800 border-2 border-transparent transition-transform" data-color="#92400e"></button>
+                        <button type="button" onclick="setBrushColor('#0f172a')" class="w-7 h-7 rounded-full bg-slate-950 border-2 border-slate-500 transition-transform" data-color="#0f172a"></button>
+                    </div>
+                    <button type="button" onclick="clearDrawCanvas()" class="px-3 py-2 rounded-xl bg-rose-500/25 border border-rose-500/50 text-rose-200 text-sm font-bold shrink-0 active:scale-95">
+                        🗑️ 비우기
+                    </button>
+                </div>
+
+                <!-- 브러시 굵기 & 네모 스탬프 -->
+                <div class="flex items-center justify-between w-full mt-2.5 text-sm">
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-slate-200 font-bold">굵기:</span>
+                        <button type="button" onclick="setBrushSize(3)" id="size-btn-3" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white border border-slate-600 font-bold">얇게</button>
+                        <button type="button" onclick="setBrushSize(7)" id="size-btn-7" class="px-3 py-1.5 rounded-xl bg-amber-400/25 text-amber-300 border border-amber-400 font-bold">보통</button>
+                        <button type="button" onclick="setBrushSize(14)" id="size-btn-14" class="px-3 py-1.5 rounded-xl bg-slate-800 text-white border border-slate-600 font-bold">굵게</button>
+                    </div>
+                    <button type="button" onclick="stampShape('rect')" class="px-3 py-1.5 rounded-xl bg-slate-800 text-emerald-300 border border-slate-600 font-bold active:scale-95">
+                        🟦 네모추가
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단 전송 버튼 -->
+        <div class="w-full max-w-md mx-auto pt-1.5 pb-1 shrink-0">
+            <button type="button" onclick="enterStreetWorld()" 
+                class="w-full py-4 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-bold text-xl shadow-xl hover:brightness-110 active:scale-95 transition-all flex items-center justify-center gap-2">
+                <span>🚀 전송하고 거리로 입장하기</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- STEP 3: 크리스마스 밤거리 & 소원 풍등 메인 화면 -->
+    <!-- ========================================== -->
+    <section id="step-world" class="hidden w-full h-full relative flex flex-col justify-between overflow-hidden">
+        
+        <!-- 전체 배경 및 캐릭터/트리/등불 캔버스 -->
+        <canvas id="world-canvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+
+        <!-- 상단 HUD (깔끔한 2단 구조로 겹침 방지) -->
+        <header class="relative z-10 p-3 flex flex-col gap-2 pointer-events-none">
+            <div class="flex items-center justify-between gap-2 w-full">
+                <!-- 좌측: 참여자 수 & BGM 토글 -->
+                <div class="flex items-center gap-2 pointer-events-auto">
+                    <div class="glass-panel px-4 py-2 rounded-full flex items-center gap-2 shadow-lg border border-white/15">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-ping"></span>
+                        <span class="text-sm sm:text-base font-bold text-amber-300" id="online-count">참여자 1명</span>
+                    </div>
+                    <button type="button" id="bgm-toggle-btn" onclick="toggleAudioPlayback()" 
+                        class="glass-panel px-3.5 py-2 rounded-full text-sm sm:text-base font-bold text-white hover:bg-slate-800 shadow-lg border border-white/15 active:scale-95">
+                        🔇 음악 켜기
+                    </button>
+                    <button type="button" onclick="captureWorldSnapshot()" title="현재 밤거리 화면을 사진으로 저장"
+                        class="glass-panel px-3.5 py-2 rounded-full text-sm sm:text-base font-bold text-emerald-300 hover:bg-slate-800 shadow-lg border border-emerald-400/30 active:scale-95">
+                        📸 캡처
+                    </button>
+                </div>
+
+                <!-- 우측: 강사 설정 & 캐릭터 다시꾸미기 & 처음으로 -->
+                <div class="flex items-center gap-1.5 sm:gap-2 pointer-events-auto">
+                    <button type="button" onclick="toggleTeacherPanelQuick()" title="강사 제어판 열기/닫기"
+                        class="glass-panel px-3 py-2 rounded-full text-sm sm:text-base font-bold text-amber-300 hover:bg-slate-800 shadow-lg border border-amber-400/30 active:scale-95">
+                        🎅 설정
+                    </button>
+                    <button type="button" onclick="reopenCharacterEditor()" 
+                        class="glass-panel px-3 py-2 rounded-full text-sm sm:text-base font-bold text-white hover:bg-slate-800 shadow-lg border border-white/15 active:scale-95">
+                        🎨 캐릭터
+                    </button>
+                    <button type="button" onclick="goToInitialScreen()" 
+                        class="glass-panel px-3 py-2 rounded-full text-sm sm:text-base font-bold text-rose-200 hover:bg-slate-800 shadow-lg border border-rose-400/30 active:scale-95">
+                        🚪 처음으로
+                    </button>
+                </div>
+            </div>
+
+            <!-- 강사 전용 BGM & 배경 이미지 & 학생 초대 컨트롤러 -->
+            <div id="teacher-bgm-panel" class="hidden pointer-events-auto self-end glass-panel px-4 py-2.5 rounded-2xl flex flex-wrap items-center gap-2.5 border border-amber-400/40 shadow-xl">
+                <span class="text-sm sm:text-base font-bold text-amber-300 whitespace-nowrap">🎅 강사 제어:</span>
+                <button type="button" onclick="openStudentInviteModal()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 text-sm sm:text-base font-bold px-3.5 py-2 rounded-xl border border-sky-300 transition-all shadow">
+                    📱 학생 QR·주소
+                </button>
+                <select id="bgm-selector" onchange="changeTeacherBgm(this.value)" 
+                    class="bg-slate-900 text-white text-sm sm:text-base font-bold rounded-xl px-3 py-2 border border-slate-600 focus:outline-none focus:border-amber-400 max-w-[165px]">
+                    <option value="jingle">🔔 징글벨</option>
+                    <option value="silent">🌙 고요한 밤</option>
+                    <option value="wish">🎄 We Wish You</option>
+                    <option value="off">🔇 음악 정지</option>
+                </select>
+                <label class="cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 text-sm sm:text-base font-bold px-3.5 py-2 rounded-xl border border-amber-300 transition-all flex items-center gap-1.5 shadow">
+                    <span>🎵 음악 추가</span>
+                    <input type="file" id="bgm-upload-input" accept="audio/*" class="hidden" onchange="handleMusicUpload(event)">
+                </label>
+                <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-sm sm:text-base font-bold px-3.5 py-2 rounded-xl border border-indigo-400/50 transition-all flex items-center gap-1.5 shadow">
+                    <span>🖼️ 배경 변경</span>
+                    <input type="file" id="bg-upload-input" accept="image/*" class="hidden" onchange="handleBackgroundUpload(event)">
+                </label>
+                <button type="button" id="toggle-ai-btn" onclick="toggleAiFriends()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-sm sm:text-base font-bold px-3.5 py-2 rounded-xl border border-emerald-400/50 transition-all shadow">
+                    🦌 가상친구: 켜짐
+                </button>
+                <button type="button" id="reset-bg-btn" onclick="resetToDefaultBackground()" class="hidden bg-slate-700 hover:bg-slate-600 text-white text-sm sm:text-base font-bold px-3 py-2 rounded-xl">
+                    기본 배경
+                </button>
+            </div>
+        </header>
+
+        <!-- 중앙 안내 힌트 (터치 이동 안내) -->
+        <div id="move-hint" class="relative z-10 mx-auto mt-1 pointer-events-none transition-opacity duration-1000">
+            <span class="px-5 py-2 rounded-full bg-slate-950/75 border border-white/15 text-base font-bold text-amber-200 backdrop-blur-md shadow-lg">
+                💡 바닥을 터치하면 내 캐릭터가 걸어가요!
+            </span>
+        </div>
+
+        <!-- 좌측(또는 우측) 배치 반투명 실시간 채팅창 -->
+        <aside id="chat-drawer" class="fixed bottom-24 left-3 z-20 w-72 sm:w-80 chat-glass-light rounded-2xl p-3 flex flex-col justify-between transition-all shadow-lg">
+            <div class="flex items-center justify-between pb-1.5 border-b border-white/15 mb-1.5 gap-1">
+                <span class="text-sm sm:text-base font-bold text-sky-300 flex items-center gap-1 drop-shadow">
+                    💬 채팅 <span id="chat-badge" class="hidden px-1.5 py-0.5 bg-rose-500 text-white rounded-full text-xs">N</span>
+                </span>
+                <div class="flex items-center gap-1">
+                    <button type="button" onclick="cycleChatOpacity()" id="chat-opacity-btn" title="채팅창 투명도 변경"
+                        class="text-xs font-bold text-amber-200 hover:text-white px-2 py-1 rounded-lg bg-slate-900/50 border border-white/10">
+                        투명도
+                    </button>
+                    <button type="button" onclick="toggleChatSide()" id="chat-side-btn" title="왼쪽/오른쪽 이동"
+                        class="text-xs font-bold text-slate-200 hover:text-white px-2 py-1 rounded-lg bg-slate-900/50 border border-white/10">
+                        우측이동
+                    </button>
+                    <button type="button" onclick="toggleChatDrawer()" id="chat-toggle-btn"
+                        class="text-xs font-bold text-slate-100 hover:text-white px-2 py-1 rounded-lg bg-white/15">
+                        접기 ▾
+                    </button>
+                </div>
+            </div>
+            <div id="chat-messages-list" class="overflow-y-auto space-y-1.5 text-sm sm:text-base max-h-28 pr-1 select-text drop-shadow">
+                <div class="text-slate-100">🎄 소원 거리에 오신 것을 환영합니다!</div>
+            </div>
+        </aside>
+
+        <!-- 하단 영역: 소원/채팅 통합 입력 바 -->
+        <footer class="relative z-10 p-3 pb-4 w-full max-w-xl mx-auto flex flex-col gap-2.5">
+            <!-- 소원등불 / 채팅 전환 통합 입력창 -->
+            <form onsubmit="handleBottomSubmit(event)" class="glass-panel p-2 rounded-3xl flex items-center gap-2 shadow-2xl border-2 border-amber-300/35">
+                <button type="button" id="input-mode-btn" onclick="toggleInputMode()" 
+                    class="px-3.5 py-3 rounded-2xl bg-amber-400/25 border border-amber-400/60 text-amber-300 font-bold text-base whitespace-nowrap transition-all active:scale-95">
+                    🏮 소원
+                </button>
+                <input type="text" id="wish-input" maxlength="36" placeholder="소원을 적고 노란 등불을 띄워보세요..." 
+                    class="flex-1 bg-transparent text-white placeholder-slate-300 text-base sm:text-lg font-medium focus:outline-none px-1.5 py-2 min-w-0">
+                <button type="submit" id="bottom-submit-btn"
+                    class="px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-bold text-base whitespace-nowrap shadow-md hover:brightness-110 active:scale-95 transition-all">
+                    소원전송 ✨
+                </button>
+            </form>
+        </footer>
+    </section>
+
+    <!-- ========================================== -->
+    <!-- 강사 전용: 학생 초대 QR 코드 & 주소 공유 모달 -->
+    <!-- ========================================== -->
+    <div id="student-invite-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm">
+        <div class="w-full max-w-sm glass-panel rounded-3xl p-6 text-center space-y-4 border-2 border-amber-300/40 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="font-jua text-2xl text-amber-300">📱 학생 입장 QR 코드</h3>
+                <button type="button" onclick="closeStudentInviteModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-base hover:bg-slate-700">✕</button>
+            </div>
+            <p class="text-sm sm:text-base text-slate-200 leading-relaxed">
+                스마트폰 카메라로 아래 QR코드를 비추면<br>학생 전용 입장 화면으로 바로 연결됩니다.
+            </p>
+            <div class="bg-white p-4 rounded-2xl inline-block mx-auto shadow-inner">
+                <img id="student-qr-img" src="" alt="학생 입장 QR 코드" class="w-48 h-48 mx-auto block">
+            </div>
+            <div class="bg-slate-950/90 p-2.5 rounded-xl border border-slate-700 text-xs sm:text-sm text-sky-300 break-all select-all" id="student-invite-url-text">
+                https://...
+            </div>
+            <div class="grid grid-cols-2 gap-2 pt-1">
+                <button type="button" onclick="copyStudentInviteUrl()" class="py-3 rounded-xl bg-amber-400 text-slate-950 font-bold text-base shadow hover:brightness-110 active:scale-95">
+                    📋 주소 복사
+                </button>
+                <button type="button" onclick="closeStudentInviteModal()" class="py-3 rounded-xl bg-slate-700 text-white font-bold text-base hover:bg-slate-600 active:scale-95">
+                    닫기
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- Firebase 실시간 동기화 및 애플리케이션 로직      -->
+    <!-- ========================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, getDoc, collection, onSnapshot, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // 전역 상태 객체 초기화
+        window.appState = {
+            userId: 'user_' + Math.random().toString(36).substring(2, 10),
+            userName: '',
+            role: 'student', // 'student' | 'teacher'
+            charType: 'preset', // 'preset' | 'custom'
+            presetModel: 'olaf', // 'olaf' | 'minecraft' | 'roblox'
+            presetFace: 'happy', // 'happy' | 'wink' | 'cool' | 'surprised'
+            presetHat: 'none',   // 'none' | 'santa' | 'rudolph' | 'crown'
+            presetOutfitColor: '#38bdf8',
+            customDataUrl: null,
+            inputMode: 'wish', // 'wish' | 'chat'
+            currentBgm: 'jingle',
+            customBgUrl: null,
+            showAiFriends: true,
+            isFirebaseReady: false
+        };
+
+        let db = null;
+        let auth = null;
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'christmas-wish-street-default';
+
+        // 실시간 참여자 / 등불 / 채팅 저장소
+        window.remotePlayers = {};
+        window.lanterns = [];
+        window.chatMessages = [];
+
+        async function initFirebaseSync() {
+            try {
+                // 사용자 Firebase 프로젝트(christmas-wish-6bd1a) 연결 설정
+                const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+                    ? JSON.parse(__firebase_config)
+                    : {
+                        apiKey: "AIzaSyCRO9JB7-akyqRzYlZtAKMnpRElfmNE5Yk",
+                        authDomain: "christmas-wish-6bd1a.firebaseapp.com",
+                        projectId: "christmas-wish-6bd1a",
+                        storageBucket: "christmas-wish-6bd1a.firebasestorage.app",
+                        messagingSenderId: "937185155600",
+                        appId: "1:937185155600:web:1213eb296d040c0e460895"
+                    };
+                const app = initializeApp(firebaseConfig);
+                auth = getAuth(app);
+                db = getFirestore(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                if (auth.currentUser) {
+                    window.appState.userId = auth.currentUser.uid;
+                }
+                window.appState.isFirebaseReady = true;
+
+                const statusEl = document.getElementById('sync-status-text');
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> 실시간 광장 서버 연결 완료`;
+                }
+
+                // 1. 참여자 실시간 동기화
+                const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
+                onSnapshot(playersCol, (snapshot) => {
+                    const now = Date.now();
+                    snapshot.forEach((docSnap) => {
+                        const data = docSnap.data();
+                        if (docSnap.id === window.appState.userId) return;
+                        if (data.updatedAt && now - data.updatedAt < 180000) {
+                            if (!window.remotePlayers[docSnap.id]) {
+                                window.remotePlayers[docSnap.id] = {
+                                    id: docSnap.id,
+                                    name: data.name || '친구',
+                                    role: data.role || 'student',
+                                    charType: data.charType || 'preset',
+                                    presetModel: data.presetModel || 'olaf',
+                                    presetFace: data.presetFace || 'happy',
+                                    presetHat: data.presetHat || 'none',
+                                    presetOutfitColor: data.presetOutfitColor || '#38bdf8',
+                                    customDataUrl: data.customDataUrl || null,
+                                    customImg: null,
+                                    x: data.x ?? 0.5,
+                                    y: data.y ?? 0.82,
+                                    targetX: data.targetX ?? 0.5,
+                                    targetY: data.targetY ?? 0.82,
+                                    bubbleText: data.bubbleText || '',
+                                    bubbleExpire: data.bubbleExpire || 0,
+                                    walkPhase: Math.random() * Math.PI * 2
+                                };
+                            } else {
+                                const p = window.remotePlayers[docSnap.id];
+                                p.name = data.name || p.name;
+                                p.role = data.role || p.role;
+                                p.charType = data.charType || 'preset';
+                                p.presetModel = data.presetModel || 'olaf';
+                                p.presetFace = data.presetFace || 'happy';
+                                p.presetHat = data.presetHat || 'none';
+                                p.presetOutfitColor = data.presetOutfitColor || '#38bdf8';
+                                if (data.customDataUrl && p.customDataUrl !== data.customDataUrl) {
+                                    p.customDataUrl = data.customDataUrl;
+                                    p.customImg = null;
+                                }
+                                if (typeof data.targetX === 'number') p.targetX = data.targetX;
+                                if (typeof data.targetY === 'number') p.targetY = data.targetY;
+                                if (data.bubbleText && data.bubbleExpire > Date.now()) {
+                                    p.bubbleText = data.bubbleText;
+                                    p.bubbleExpire = data.bubbleExpire;
+                                }
+                            }
+                        }
+                    });
+                    if (typeof window.updateOnlineCount === 'function') {
+                        window.updateOnlineCount();
+                    }
+                });
+
+                // 2. 방 설정(BGM & 배경 이미지 & 가상친구) 실시간 동기화
+                const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'roomConfig', 'main');
+                onSnapshot(roomDocRef, (docSnap) => {
+                    if (docSnap.exists()) {
+                        const cfg = docSnap.data();
+                        if (cfg.bgm && cfg.bgm !== window.appState.currentBgm) {
+                            window.appState.currentBgm = cfg.bgm;
+                            const sel = document.getElementById('bgm-selector');
+                            if (sel) sel.value = cfg.bgm;
+                            if (typeof window.applyBgmTrack === 'function') window.applyBgmTrack(cfg.bgm);
+                        }
+                        if (cfg.customBgUrl !== undefined && cfg.customBgUrl !== window.appState.customBgUrl) {
+                            window.appState.customBgUrl = cfg.customBgUrl;
+                            if (typeof window.applyCustomBackground === 'function') window.applyCustomBackground(cfg.customBgUrl);
+                        }
+                        if (typeof cfg.showAiFriends === 'boolean' && cfg.showAiFriends !== window.appState.showAiFriends) {
+                            window.appState.showAiFriends = cfg.showAiFriends;
+                            if (typeof window.updateAiFriendsButtonUI === 'function') window.updateAiFriendsButtonUI();
+                            if (typeof window.updateOnlineCount === 'function') window.updateOnlineCount();
+                        }
+                    }
+                });
+
+                // 3. 소원 등불 실시간 동기화
+                const wishesCol = collection(db, 'artifacts', appId, 'public', 'data', 'wishes');
+                onSnapshot(wishesCol, (snapshot) => {
+                    snapshot.docChanges().forEach((change) => {
+                        if (change.type === 'added') {
+                            const w = change.doc.data();
+                            const wishKey = w.clientWishId || change.doc.id;
+                            if (window.lanterns.some(l => l.id === wishKey)) return;
+                            if (!w.createdAt || Date.now() - w.createdAt < 65000) {
+                                if (typeof window.spawnLanternOnCanvas === 'function') {
+                                    window.spawnLanternOnCanvas(wishKey, w.author, w.text, w.startX);
+                                }
+                            }
+                        }
+                    });
+                });
+
+                // 4. 실시간 채팅 동기화
+                const chatsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chats');
+                onSnapshot(chatsCol, (snapshot) => {
+                    snapshot.docChanges().forEach((change) => {
+                        if (change.type === 'added') {
+                            const c = change.doc.data();
+                            const chatId = c.clientChatId || change.doc.id;
+                            if (window.chatMessages.some(m => m.id === chatId)) return;
+                            window.chatMessages.push({ id: chatId, author: c.author, role: c.role, text: c.text });
+                            if (typeof window.appendChatMessageUI === 'function') {
+                                window.appendChatMessageUI(c.author, c.role, c.text);
+                            }
+                        }
+                    });
+                });
+
+            } catch (err) {
+                console.log("오프라인/로컬 체험 모드로 동작합니다:", err.message);
+                window.appState.isFirebaseReady = false;
+                const statusEl = document.getElementById('sync-status-text');
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 체험 모드 (AI 친구들과 함께 걸어요)`;
+                }
+            }
+        }
+
+        // 내 캐릭터 상태 서버 저장
+        window.syncMyPlayerToCloud = async function(playerObj) {
+            if (!window.appState.isFirebaseReady || !db) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'players', window.appState.userId);
+                await setDoc(ref, {
+                    name: playerObj.name,
+                    role: playerObj.role,
+                    charType: playerObj.charType,
+                    presetModel: playerObj.presetModel,
+                    presetFace: playerObj.presetFace,
+                    presetHat: playerObj.presetHat,
+                    presetOutfitColor: playerObj.presetOutfitColor,
+                    customDataUrl: playerObj.charType === 'custom' ? playerObj.customDataUrl : null,
+                    x: playerObj.x,
+                    y: playerObj.y,
+                    targetX: playerObj.targetX,
+                    targetY: playerObj.targetY,
+                    bubbleText: playerObj.bubbleText || '',
+                    bubbleExpire: playerObj.bubbleExpire || 0,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (e) {
+                console.warn("플레이어 동기화 생략:", e);
+            }
+        };
+
+        // 강사 BGM / 배경 설정 서버 저장
+        window.syncRoomConfigToCloud = async function(partialCfg) {
+            if (!window.appState.isFirebaseReady || !db) return;
+            try {
+                const ref = doc(db, 'artifacts', appId, 'public', 'data', 'roomConfig', 'main');
+                await setDoc(ref, {
+                    ...partialCfg,
+                    updatedAt: Date.now()
+                }, { merge: true });
+            } catch (e) {
+                console.warn("방 설정 동기화 생략:", e);
+            }
+        };
+
+        // 소원 등불 서버 등록
+        window.publishWishToCloud = async function(wishId, author, text, startX) {
+            if (!window.appState.isFirebaseReady || !db) return;
+            try {
+                const col = collection(db, 'artifacts', appId, 'public', 'data', 'wishes');
+                await addDoc(col, {
+                    clientWishId: wishId,
+                    author,
+                    text,
+                    startX,
+                    createdAt: Date.now()
+                });
+            } catch (e) {
+                console.warn("소원 전송 생략:", e);
+            }
+        };
+
+        // 채팅 서버 등록
+        window.publishChatToCloud = async function(chatId, author, role, text) {
+            if (!window.appState.isFirebaseReady || !db) return;
+            try {
+                const col = collection(db, 'artifacts', appId, 'public', 'data', 'chats');
+                await addDoc(col, {
+                    clientChatId: chatId,
+                    author,
+                    role,
+                    text,
+                    createdAt: Date.now()
+                });
+            } catch (e) {
+                console.warn("채팅 전송 생략:", e);
+            }
+        };
+
+        initFirebaseSync();
+    </script>
+
+    <!-- ========================================== -->
+    <!-- UI, 그리기 도구, 2D 밤거리 캔버스 & WebAudio BGM -->
+    <!-- ========================================== -->
+    <script>
+        // ==========================================
+        // 0. 세션 캐시 관리 (실수 새로고침/백그라운드 복귀 시 30분간 상태 유지)
+        // ==========================================
+        const SESSION_TTL_MS = 30 * 60 * 1000; // 30분 유효시간
+
+        function saveSessionCache() {
+            try {
+                if (!window.appState || !window.appState.userName) return;
+                const payload = {
+                    savedAt: Date.now(),
+                    userId: window.appState.userId,
+                    userName: window.appState.userName,
+                    role: window.appState.role,
+                    charType: window.appState.charType,
+                    presetModel: window.appState.presetModel,
+                    presetFace: window.appState.presetFace,
+                    presetHat: window.appState.presetHat,
+                    presetOutfitColor: window.appState.presetOutfitColor,
+                    customDataUrl: window.appState.charType === 'custom' ? window.appState.customDataUrl : null,
+                    inWorld: !document.getElementById('step-world').classList.contains('hidden')
+                };
+                window.name = 'XMAS_WISH_SESSION:' + JSON.stringify(payload);
+            } catch (e) {
+                // 용량 초과 등 예외 무시
+            }
+        }
+
+        function loadSessionCache() {
+            try {
+                if (!window.name || !window.name.startsWith('XMAS_WISH_SESSION:')) return null;
+                const raw = window.name.replace('XMAS_WISH_SESSION:', '');
+                const parsed = JSON.parse(raw);
+                if (!parsed || !parsed.savedAt) return null;
+                // 30분 경과 시 자동 만료 및 초기화
+                if (Date.now() - parsed.savedAt > SESSION_TTL_MS) {
+                    window.name = '';
+                    return null;
+                }
+                return parsed;
+            } catch (e) {
+                window.name = '';
+                return null;
+            }
+        }
+
+        function clearSessionCache() {
+            window.name = '';
+        }
+
+        // 모듈 스크립트 로드 전에도 window.appState가 항상 존재하도록 보장
+        window.appState = window.appState || {
+            userId: 'user_' + Math.random().toString(36).substring(2, 10),
+            userName: '',
+            role: 'student',
+            charType: 'preset',
+            presetModel: 'olaf',
+            presetFace: 'happy',
+            presetHat: 'none',
+            presetOutfitColor: '#38bdf8',
+            customDataUrl: null,
+            inputMode: 'wish',
+            currentBgm: 'jingle',
+            customBgUrl: null,
+            showAiFriends: true,
+            isFirebaseReady: false
+        };
+
+        // 알림 토스트 표시
+        let toastTimer = null;
+        function showToast(msg) {
+            const box = document.getElementById('toast-box');
+            const msgEl = document.getElementById('toast-msg');
+            if (!box || !msgEl) return;
+            msgEl.textContent = msg;
+            box.classList.remove('opacity-0', '-translate-y-4');
+            box.classList.add('opacity-100', 'translate-y-0');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => {
+                box.classList.remove('opacity-100', 'translate-y-0');
+                box.classList.add('opacity-0', '-translate-y-4');
+            }, 2600);
+        }
+
+        // ==========================================
+        // 1. WebAudio BGM & 사용자 업로드 음원 재생 엔진
+        // ==========================================
+        let audioCtx = null;
+        let bgmInterval = null;
+        let isBgmPlaying = false;
+        let uploadedAudioEl = null;
+        let uploadedTracks = {};
+
+        const BGM_MELODIES = {
+            jingle: [
+                [659.25, 0.25], [659.25, 0.25], [659.25, 0.5],
+                [659.25, 0.25], [659.25, 0.25], [659.25, 0.5],
+                [659.25, 0.25], [783.99, 0.25], [523.25, 0.35], [587.33, 0.15], [659.25, 1.0],
+                [698.46, 0.25], [698.46, 0.25], [698.46, 0.35], [698.46, 0.15],
+                [698.46, 0.25], [659.25, 0.25], [659.25, 0.25], [659.25, 0.25],
+                [659.25, 0.25], [587.33, 0.25], [587.33, 0.25], [659.25, 0.25], [587.33, 0.5], [783.99, 0.5]
+            ],
+            silent: [
+                [392.00, 0.75], [440.00, 0.25], [392.00, 0.5], [329.63, 1.0],
+                [392.00, 0.75], [440.00, 0.25], [392.00, 0.5], [329.63, 1.0],
+                [587.33, 0.75], [587.33, 0.25], [493.88, 1.0],
+                [523.25, 0.75], [523.25, 0.25], [392.00, 1.0]
+            ],
+            wish: [
+                [261.63, 0.35], [349.23, 0.35], [349.23, 0.18], [392.00, 0.18], [349.23, 0.18], [329.63, 0.18],
+                [293.66, 0.35], [293.66, 0.35], [293.66, 0.35],
+                [392.00, 0.35], [392.00, 0.18], [440.00, 0.18], [392.00, 0.18], [349.23, 0.18],
+                [329.63, 0.35], [261.63, 0.35], [261.63, 0.35],
+                [440.00, 0.35], [440.00, 0.18], [493.88, 0.18], [440.00, 0.18], [392.00, 0.18],
+                [349.23, 0.35], [293.66, 0.35], [261.63, 0.18], [261.63, 0.18],
+                [293.66, 0.35], [392.00, 0.35], [329.63, 0.35], [349.23, 0.7]
+            ]
+        };
+
+        function updateBgmButtonUI() {
+            const btn = document.getElementById('bgm-toggle-btn');
+            if (!btn) return;
+            btn.textContent = isBgmPlaying ? '🔊 음악 끄기' : '🔇 음악 켜기';
+        }
+
+        function stopBgm() {
+            if (bgmInterval) {
+                clearTimeout(bgmInterval);
+                bgmInterval = null;
+            }
+            if (uploadedAudioEl) {
+                uploadedAudioEl.pause();
+            }
+            isBgmPlaying = false;
+            updateBgmButtonUI();
+        }
+
+        function startBgm(trackKey) {
+            stopBgm();
+            if (!trackKey || trackKey === 'off') return;
+
+            if (uploadedTracks[trackKey]) {
+                try {
+                    if (!uploadedAudioEl) {
+                        uploadedAudioEl = new Audio();
+                        uploadedAudioEl.loop = true;
+                        uploadedAudioEl.volume = 0.45;
+                    }
+                    uploadedAudioEl.src = uploadedTracks[trackKey];
+                    uploadedAudioEl.play().then(() => {
+                        isBgmPlaying = true;
+                        updateBgmButtonUI();
+                    }).catch(() => {
+                        isBgmPlaying = false;
+                        updateBgmButtonUI();
+                    });
+                } catch (e) {}
+                return;
+            }
+
+            const notes = BGM_MELODIES[trackKey] || BGM_MELODIES.jingle;
+            try {
+                if (!audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    audioCtx = new AudioContextClass();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                return;
+            }
+
+            isBgmPlaying = true;
+            updateBgmButtonUI();
+            let noteIdx = 0;
+
+            function playNextNote() {
+                if (!isBgmPlaying || !audioCtx || document.hidden) return;
+                const [freq, dur] = notes[noteIdx % notes.length];
+                noteIdx++;
+                try {
+                    const now = audioCtx.currentTime;
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, now);
+                    gain.gain.setValueAtTime(0.001, now);
+                    gain.gain.exponentialRampToValueAtTime(0.06, now + 0.03);
+                    gain.gain.exponentialRampToValueAtTime(0.0008, now + dur * 0.9);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + dur * 0.92);
+                } catch (e) {}
+                bgmInterval = setTimeout(playNextNote, dur * 760);
+            }
+            playNextNote();
+        }
+
+        function toggleAudioPlayback() {
+            if (isBgmPlaying) {
+                stopBgm();
+                showToast('배경음악을 일시정지했습니다.');
+            } else {
+                const track = window.appState.currentBgm === 'off' ? 'jingle' : window.appState.currentBgm;
+                window.appState.currentBgm = track;
+                const sel = document.getElementById('bgm-selector');
+                if (sel) sel.value = track;
+                startBgm(track);
+                showToast('크리스마스 캐롤을 재생합니다 🎵');
+            }
+        }
+
+        window.applyBgmTrack = function(trackKey) {
+            window.appState.currentBgm = trackKey;
+            if (trackKey === 'off') {
+                stopBgm();
+            } else if (isBgmPlaying) {
+                startBgm(trackKey);
+            }
+        };
+
+        function changeTeacherBgm(trackKey) {
+            window.appState.currentBgm = trackKey;
+            if (trackKey === 'off') {
+                stopBgm();
+                showToast('배경음악을 정지했습니다.');
+            } else {
+                startBgm(trackKey);
+                showToast('배경음악이 변경되었습니다 🎶');
+            }
+            if (!uploadedTracks[trackKey] && typeof window.syncRoomConfigToCloud === 'function') {
+                window.syncRoomConfigToCloud({ bgm: trackKey });
+            }
+        }
+
+        function handleMusicUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const trackId = 'custom_' + Date.now();
+            const blobUrl = URL.createObjectURL(file);
+            uploadedTracks[trackId] = blobUrl;
+
+            const sel = document.getElementById('bgm-selector');
+            if (sel) {
+                const opt = document.createElement('option');
+                opt.value = trackId;
+                opt.textContent = '🎵 ' + file.name.replace(/\.[^/.]+$/, '').slice(0, 14);
+                sel.insertBefore(opt, sel.firstChild);
+                sel.value = trackId;
+            }
+            window.appState.currentBgm = trackId;
+            startBgm(trackId);
+            showToast(`'${file.name}' 음악이 추가되어 재생됩니다!`);
+        }
+
+        // ==========================================
+        // 2. 배경 이미지 업로드 & 가상 친구 토글
+        // ==========================================
+        let customBgImageObj = null;
+
+        window.applyCustomBackground = function(dataUrl) {
+            const resetBtn = document.getElementById('reset-bg-btn');
+            if (!dataUrl) {
+                customBgImageObj = null;
+                if (resetBtn) resetBtn.classList.add('hidden');
+                return;
+            }
+            const img = new Image();
+            img.onload = () => {
+                customBgImageObj = img;
+                if (resetBtn) resetBtn.classList.remove('hidden');
+            };
+            img.src = dataUrl;
+        };
+
+        function handleBackgroundUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const tempImg = new Image();
+                tempImg.onload = () => {
+                    const c = document.createElement('canvas');
+                    const maxW = 960;
+                    const scale = Math.min(1, maxW / tempImg.width);
+                    c.width = Math.round(tempImg.width * scale);
+                    c.height = Math.round(tempImg.height * scale);
+                    c.getContext('2d').drawImage(tempImg, 0, 0, c.width, c.height);
+                    const compressed = c.toDataURL('image/jpeg', 0.72);
+                    window.appState.customBgUrl = compressed;
+                    window.applyCustomBackground(compressed);
+                    if (typeof window.syncRoomConfigToCloud === 'function') {
+                        window.syncRoomConfigToCloud({ customBgUrl: compressed });
+                    }
+                    showToast('밤거리 배경 이미지가 변경되었습니다!');
+                };
+                tempImg.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function resetToDefaultBackground() {
+            window.appState.customBgUrl = null;
+            window.applyCustomBackground(null);
+            if (typeof window.syncRoomConfigToCloud === 'function') {
+                window.syncRoomConfigToCloud({ customBgUrl: null });
+            }
+            showToast('기본 겨울 밤호수 배경으로 복원되었습니다.');
+        }
+
+        window.updateAiFriendsButtonUI = function() {
+            const btn = document.getElementById('toggle-ai-btn');
+            if (!btn) return;
+            if (window.appState.showAiFriends) {
+                btn.textContent = '🦌 가상친구: 켜짐';
+                btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white text-sm sm:text-base font-bold px-3.5 py-2 rounded-xl border border-emerald-400/50 transition-all shadow';
+            } else {
+                btn.textContent = '🦌 가상친구: 꺼짐';
+                btn.className = 'bg-slate-700 hover:bg-slate-600 text-slate-200 text-sm sm:text-base font-bold px-3.5 py-2 rounded-xl border border-slate-500 transition-all shadow';
+            }
+        };
+
+        function toggleAiFriends() {
+            window.appState.showAiFriends = !window.appState.showAiFriends;
+            window.updateAiFriendsButtonUI();
+            updateOnlineCount();
+            if (typeof window.syncRoomConfigToCloud === 'function') {
+                window.syncRoomConfigToCloud({ showAiFriends: window.appState.showAiFriends });
+            }
+            showToast(window.appState.showAiFriends ? '가상 친구(산타·루돌프)를 표시합니다.' : '가상 친구를 숨겼습니다.');
+        }
+
+        // ==========================================
+        // 3. STEP 1 & STEP 2: 역할 선택 & 캐릭터 커스터마이징
+        // ==========================================
+        function selectRole(role) {
+            window.appState.role = role;
+            const sBtn = document.getElementById('role-student-btn');
+            const tBtn = document.getElementById('role-teacher-btn');
+            if (!sBtn || !tBtn) return;
+            if (role === 'student') {
+                sBtn.className = 'py-3.5 rounded-xl text-base sm:text-lg font-bold transition-all bg-amber-400 text-slate-950 shadow-md';
+                tBtn.className = 'py-3.5 rounded-xl text-base sm:text-lg font-bold transition-all text-slate-300 hover:text-white';
+            } else {
+                tBtn.className = 'py-3.5 rounded-xl text-base sm:text-lg font-bold transition-all bg-amber-400 text-slate-950 shadow-md';
+                sBtn.className = 'py-3.5 rounded-xl text-base sm:text-lg font-bold transition-all text-slate-300 hover:text-white';
+            }
+        }
+
+        function goToCharacterStep() {
+            const input = document.getElementById('username-input');
+            const name = input ? input.value.trim() : '';
+            if (!name) {
+                showToast('이름(닉네임)을 먼저 입력해 주세요!');
+                if (input) input.focus();
+                return;
+            }
+            window.appState.userName = name;
+            const badge = document.getElementById('display-user-badge');
+            if (badge) {
+                badge.textContent = (window.appState.role === 'teacher' ? '🎅 ' : '⛄ ') + name;
+            }
+            document.getElementById('step-login').classList.add('hidden');
+            document.getElementById('step-world').classList.add('hidden');
+            document.getElementById('step-character').classList.remove('hidden');
+            renderOlafPreview();
+            saveSessionCache();
+        }
+
+        function backToLogin() {
+            document.getElementById('step-character').classList.add('hidden');
+            document.getElementById('step-login').classList.remove('hidden');
+        }
+
+        function reopenCharacterEditor() {
+            document.getElementById('step-world').classList.add('hidden');
+            document.getElementById('step-character').classList.remove('hidden');
+            renderOlafPreview();
+        }
+
+        function switchCharMode(mode) {
+            const tabPreset = document.getElementById('tab-olaf');
+            const tabDraw = document.getElementById('tab-draw');
+            const boxPreset = document.getElementById('olaf-preview-container');
+            const boxDraw = document.getElementById('draw-container');
+
+            if (mode === 'preset') {
+                window.appState.charType = 'preset';
+                tabPreset.className = 'py-3 rounded-xl text-base font-bold bg-sky-400 text-slate-950 shadow transition-all';
+                tabDraw.className = 'py-3 rounded-xl text-base font-bold text-slate-200 hover:text-white transition-all';
+                boxPreset.classList.remove('hidden');
+                boxDraw.classList.add('hidden');
+                renderOlafPreview();
+            } else {
+                window.appState.charType = 'custom';
+                tabDraw.className = 'py-3 rounded-xl text-base font-bold bg-amber-400 text-slate-950 shadow transition-all';
+                tabPreset.className = 'py-3 rounded-xl text-base font-bold text-slate-200 hover:text-white transition-all';
+                boxPreset.classList.add('hidden');
+                boxDraw.classList.remove('hidden');
+                initDrawCanvasIfNeeded();
+            }
+        }
+
+        function setPresetModel(model) {
+            window.appState.presetModel = model;
+            ['olaf', 'minecraft', 'roblox'].forEach(m => {
+                const btn = document.getElementById('model-btn-' + m);
+                if (!btn) return;
+                btn.className = m === model
+                    ? 'py-2.5 px-2 rounded-xl text-sm sm:text-base font-bold bg-amber-400 text-slate-950 shadow transition-all'
+                    : 'py-2.5 px-2 rounded-xl text-sm sm:text-base font-bold bg-slate-800 text-slate-200 hover:text-white transition-all';
+            });
+            renderOlafPreview();
+        }
+
+        function setPresetFace(face) {
+            window.appState.presetFace = face;
+            ['happy', 'wink', 'cool', 'surprised'].forEach(f => {
+                const btn = document.getElementById('face-btn-' + f);
+                if (!btn) return;
+                btn.className = f === face
+                    ? 'py-2 rounded-xl bg-sky-500/30 border border-sky-400 text-white font-bold'
+                    : 'py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold';
+            });
+            renderOlafPreview();
+        }
+
+        function setPresetHat(hat) {
+            window.appState.presetHat = hat;
+            ['none', 'santa', 'rudolph', 'crown'].forEach(h => {
+                const btn = document.getElementById('hat-btn-' + h);
+                if (!btn) return;
+                btn.className = h === hat
+                    ? 'py-2 rounded-xl bg-sky-500/30 border border-sky-400 text-white font-bold'
+                    : 'py-2 rounded-xl bg-slate-800 border border-transparent text-slate-200 font-bold';
+            });
+            renderOlafPreview();
+        }
+
+        function setPresetOutfitColor(color) {
+            window.appState.presetOutfitColor = color;
+            renderOlafPreview();
+        }
+
+        // 기본 캐릭터(울라프 / 마크 블록 / 로블록스) 통합 렌더링 함수
+        function drawPresetCharacterOnCtx(ctx, cx, cy, scale, opts, walkPhase) {
+            const model = opts.presetModel || 'olaf';
+            const face = opts.presetFace || 'happy';
+            const hat = opts.presetHat || 'none';
+            const outfit = opts.presetOutfitColor || '#38bdf8';
+            const bob = Math.sin(walkPhase || 0) * 3 * scale;
+
+            ctx.save();
+            ctx.translate(cx, cy + bob);
+            ctx.scale(scale, scale);
+
+            if (model === 'olaf') {
+                // 눈사람 몸통
+                ctx.fillStyle = '#f8fafc';
+                ctx.beginPath(); ctx.arc(0, 22, 22, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.arc(0, -4, 16, 0, Math.PI * 2); ctx.fill();
+                // 목도리
+                ctx.fillStyle = outfit;
+                ctx.fillRect(-14, -15, 28, 7);
+                ctx.fillRect(5, -13, 6, 16);
+                // 단추
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath(); ctx.arc(0, 14, 2.5, 0, Math.PI * 2); ctx.arc(0, 24, 2.5, 0, Math.PI * 2); ctx.fill();
+                // 머리
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath(); ctx.arc(0, -28, 15, 0, Math.PI * 2); ctx.fill();
+                // 당근 코
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath(); ctx.moveTo(0, -27); ctx.lineTo(13, -24); ctx.lineTo(0, -22); ctx.closePath(); ctx.fill();
+                drawFaceExpression(ctx, 0, -31, face);
+                drawHatAccessory(ctx, 0, -42, hat);
+            } else if (model === 'minecraft') {
+                // 다리
+                ctx.fillStyle = '#1e3a8a';
+                ctx.fillRect(-13, 16, 11, 22);
+                ctx.fillRect(2, 16, 11, 22);
+                // 몸통
+                ctx.fillStyle = outfit;
+                ctx.fillRect(-14, -10, 28, 26);
+                // 팔
+                ctx.fillStyle = '#fed7aa';
+                ctx.fillRect(-22, -10, 8, 22);
+                ctx.fillRect(14, -10, 8, 22);
+                // 사각 머리
+                ctx.fillStyle = '#fed7aa';
+                ctx.fillRect(-14, -38, 28, 28);
+                // 머리카락
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(-14, -38, 28, 7);
+                drawFaceExpression(ctx, 0, -24, face);
+                drawHatAccessory(ctx, 0, -39, hat);
+            } else {
+                // 로블록스 스타일
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(-14, 16, 12, 22);
+                ctx.fillRect(2, 16, 12, 22);
+                ctx.fillStyle = outfit;
+                ctx.beginPath(); ctx.roundRect(-16, -12, 32, 28, 4); ctx.fill();
+                ctx.fillStyle = '#fde047';
+                ctx.beginPath(); ctx.roundRect(-24, -11, 7, 24, 3); ctx.roundRect(17, -11, 7, 24, 3); ctx.fill();
+                ctx.beginPath(); ctx.roundRect(-14, -39, 28, 25, 7); ctx.fill();
+                drawFaceExpression(ctx, 0, -27, face);
+                drawHatAccessory(ctx, 0, -40, hat);
+            }
+            ctx.restore();
+        }
+
+        function drawFaceExpression(ctx, fx, fy, face) {
+            ctx.save();
+            ctx.translate(fx, fy);
+            ctx.fillStyle = '#0f172a';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 2;
+
+            if (face === 'cool') {
+                ctx.fillRect(-11, -4, 9, 6);
+                ctx.fillRect(2, -4, 9, 6);
+                ctx.beginPath(); ctx.moveTo(-2, -2); ctx.lineTo(2, -2); ctx.stroke();
+            } else if (face === 'wink') {
+                ctx.beginPath(); ctx.arc(-6, -1, 2.2, 0, Math.PI * 2); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(3, -1); ctx.lineTo(9, -1); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.arc(-6, -1, 2.2, 0, Math.PI * 2); ctx.arc(6, -1, 2.2, 0, Math.PI * 2); ctx.fill();
+            }
+
+            if (face === 'surprised') {
+                ctx.beginPath(); ctx.arc(0, 6, 3.2, 0, Math.PI * 2); ctx.stroke();
+            } else {
+                ctx.beginPath(); ctx.arc(0, 4, 5, 0.1 * Math.PI, 0.9 * Math.PI); ctx.stroke();
+            }
+            ctx.restore();
+        }
+
+        function drawHatAccessory(ctx, hx, hy, hat) {
+            if (!hat || hat === 'none') return;
+            ctx.save();
+            ctx.translate(hx, hy);
+            if (hat === 'santa') {
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath(); ctx.moveTo(-14, 2); ctx.lineTo(2, -18); ctx.lineTo(14, 2); ctx.closePath(); ctx.fill();
+                ctx.fillStyle = '#ffffff';
+                ctx.fillRect(-15, -1, 30, 5);
+                ctx.beginPath(); ctx.arc(3, -19, 4, 0, Math.PI * 2); ctx.fill();
+            } else if (hat === 'rudolph') {
+                ctx.strokeStyle = '#92400e';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.moveTo(-7, 2); ctx.lineTo(-11, -14); ctx.moveTo(-9, -7); ctx.lineTo(-15, -10);
+                ctx.moveTo(7, 2); ctx.lineTo(11, -14); ctx.moveTo(9, -7); ctx.lineTo(15, -10);
+                ctx.stroke();
+            } else if (hat === 'crown') {
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.moveTo(-12, 2); ctx.lineTo(-12, -11); ctx.lineTo(-5, -4); ctx.lineTo(0, -13); ctx.lineTo(5, -4); ctx.lineTo(12, -11); ctx.lineTo(12, 2);
+                ctx.closePath(); ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function renderOlafPreview() {
+            const c = document.getElementById('olaf-preview-canvas');
+            if (!c) return;
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            drawPresetCharacterOnCtx(ctx, c.width / 2, c.height * 0.62, 1.35, window.appState, 0);
+        }
+
+        // ==========================================
+        // 4. 직접 그리기 캔버스 (펜, 채우기, 지우개, 도형, Undo)
+        // ==========================================
+        let drawCanvas = null;
+        let dCtx = null;
+        let isDrawing = false;
+        let currentTool = 'pen';
+        let currentBrushColor = '#ffffff';
+        let currentBrushSize = 7;
+        let drawHistory = [];
+        let hasUserDrawn = false;
+        let isDrawInitialized = false;
+
+        function initDrawCanvasIfNeeded() {
+            if (isDrawInitialized) return;
+            drawCanvas = document.getElementById('draw-canvas');
+            if (!drawCanvas) return;
+            dCtx = drawCanvas.getContext('2d', { willReadFrequently: true });
+            dCtx.lineCap = 'round';
+            dCtx.lineJoin = 'round';
+            isDrawInitialized = true;
+
+            function getPos(e) {
+                const rect = drawCanvas.getBoundingClientRect();
+                const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                return {
+                    x: (clientX - rect.left) * (drawCanvas.width / rect.width),
+                    y: (clientY - rect.top) * (drawCanvas.height / rect.height)
+                };
+            }
+
+            function startStroke(e) {
+                e.preventDefault();
+                saveDrawSnapshot();
+                const pos = getPos(e);
+                if (currentTool === 'fill') {
+                    floodFillCanvas(Math.round(pos.x), Math.round(pos.y), currentBrushColor);
+                    hasUserDrawn = true;
+                    return;
+                }
+                isDrawing = true;
+                hasUserDrawn = true;
+                dCtx.beginPath();
+                dCtx.moveTo(pos.x, pos.y);
+                dCtx.lineTo(pos.x + 0.1, pos.y + 0.1);
+                applyStrokeStyle();
+                dCtx.stroke();
+            }
+
+            function moveStroke(e) {
+                if (!isDrawing) return;
+                e.preventDefault();
+                const pos = getPos(e);
+                applyStrokeStyle();
+                dCtx.lineTo(pos.x, pos.y);
+                dCtx.stroke();
+            }
+
+            function endStroke() {
+                isDrawing = false;
+            }
+
+            drawCanvas.addEventListener('mousedown', startStroke);
+            drawCanvas.addEventListener('mousemove', moveStroke);
+            window.addEventListener('mouseup', endStroke);
+            drawCanvas.addEventListener('touchstart', startStroke, { passive: false });
+            drawCanvas.addEventListener('touchmove', moveStroke, { passive: false });
+            drawCanvas.addEventListener('touchend', endStroke);
+        }
+
+        function applyStrokeStyle() {
+            if (!dCtx) return;
+            if (currentTool === 'eraser') {
+                dCtx.globalCompositeOperation = 'destination-out';
+                dCtx.lineWidth = currentBrushSize * 2;
+            } else {
+                dCtx.globalCompositeOperation = 'source-over';
+                dCtx.strokeStyle = currentBrushColor;
+                dCtx.lineWidth = currentBrushSize;
+            }
+        }
+
+        function saveDrawSnapshot() {
+            if (!dCtx || !drawCanvas) return;
+            if (drawHistory.length >= 12) drawHistory.shift();
+            drawHistory.push(dCtx.getImageData(0, 0, drawCanvas.width, drawCanvas.height));
+        }
+
+        function undoDraw() {
+            if (!dCtx || drawHistory.length === 0) {
+                showToast('되돌릴 내역이 없습니다.');
+                return;
+            }
+            const prev = drawHistory.pop();
+            dCtx.putImageData(prev, 0, 0);
+        }
+
+        function clearDrawCanvas() {
+            if (!dCtx || !drawCanvas) return;
+            saveDrawSnapshot();
+            dCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+            hasUserDrawn = false;
+        }
+
+        function setDrawTool(tool) {
+            currentTool = tool;
+            ['pen', 'fill', 'eraser'].forEach(t => {
+                const btn = document.getElementById('tool-btn-' + t);
+                if (!btn) return;
+                btn.className = t === tool
+                    ? 'py-2.5 rounded-xl bg-amber-400 text-slate-950 shadow transition-all'
+                    : 'py-2.5 rounded-xl bg-slate-800 text-slate-100 hover:bg-slate-700 transition-all';
+            });
+        }
+
+        function setBrushColor(hex) {
+            currentBrushColor = hex;
+            if (currentTool === 'eraser') setDrawTool('pen');
+            document.querySelectorAll('#color-palette button').forEach(btn => {
+                if (btn.dataset.color === hex) {
+                    btn.classList.add('border-amber-400', 'scale-110');
+                } else {
+                    btn.classList.remove('border-amber-400', 'scale-110');
+                }
+            });
+        }
+
+        function setBrushSize(sz) {
+            currentBrushSize = sz;
+            [3, 7, 14].forEach(s => {
+                const btn = document.getElementById('size-btn-' + s);
+                if (!btn) return;
+                btn.className = s === sz
+                    ? 'px-3 py-1.5 rounded-xl bg-amber-400/25 text-amber-300 border border-amber-400 font-bold'
+                    : 'px-3 py-1.5 rounded-xl bg-slate-800 text-white border border-slate-600 font-bold';
+            });
+        }
+
+        function stampShape(type) {
+            initDrawCanvasIfNeeded();
+            if (!dCtx || !drawCanvas) return;
+            saveDrawSnapshot();
+            dCtx.globalCompositeOperation = 'source-over';
+            dCtx.fillStyle = currentBrushColor;
+            const cx = drawCanvas.width / 2;
+            const cy = drawCanvas.height / 2;
+            if (type === 'circle') {
+                dCtx.beginPath();
+                dCtx.arc(cx, cy, 34, 0, Math.PI * 2);
+                dCtx.fill();
+            } else {
+                dCtx.fillRect(cx - 32, cy - 28, 64, 56);
+            }
+            hasUserDrawn = true;
+        }
+
+        function floodFillCanvas(startX, startY, fillHex) {
+            if (!dCtx || !drawCanvas) return;
+            const w = drawCanvas.width;
+            const h = drawCanvas.height;
+            if (startX < 0 || startX >= w || startY < 0 || startY >= h) return;
+
+            const imgData = dCtx.getImageData(0, 0, w, h);
+            const data = imgData.data;
+            const startIdx = (startY * w + startX) * 4;
+            const sr = data[startIdx], sg = data[startIdx + 1], sb = data[startIdx + 2], sa = data[startIdx + 3];
+
+            const num = parseInt(fillHex.replace('#', ''), 16);
+            const fr = (num >> 16) & 255, fg = (num >> 8) & 255, fb = num & 255, fa = 255;
+            if (sr === fr && sg === fg && sb === fb && sa === fa) return;
+
+            const stack = [[startX, startY]];
+            const visited = new Uint8Array(w * h);
+            while (stack.length > 0) {
+                const [x, y] = stack.pop();
+                if (x < 0 || x >= w || y < 0 || y >= h) continue;
+                const pos = y * w + x;
+                if (visited[pos]) continue;
+                const idx = pos * 4;
+                if (Math.abs(data[idx] - sr) <= 20 && Math.abs(data[idx + 1] - sg) <= 20 && Math.abs(data[idx + 2] - sb) <= 20 && Math.abs(data[idx + 3] - sa) <= 20) {
+                    visited[pos] = 1;
+                    data[idx] = fr; data[idx + 1] = fg; data[idx + 2] = fb; data[idx + 3] = fa;
+                    stack.push([x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]);
+                }
+            }
+            dCtx.putImageData(imgData, 0, 0);
+        }
+
+        // ==========================================
+        // 5. STEP 3: 크리스마스 밤거리 2D 월드 엔진
+        // ==========================================
+        let worldCanvas = null;
+        let wCtx = null;
+        let isWorldStarted = false;
+        let myPlayer = null;
+        let myCustomImgCache = null;
+        let clickRipple = null;
+
+        const aiFriends = [
+            { id: 'ai_santa', name: '산타선생님', role: 'teacher', charType: 'preset', presetModel: 'olaf', presetFace: 'happy', presetHat: 'santa', presetOutfitColor: '#ef4444', x: 0.34, y: 0.80, targetX: 0.34, targetY: 0.80, walkPhase: 0.4, nextMoveAt: 2000 },
+            { id: 'ai_rudolph', name: '루돌프친구', role: 'student', charType: 'preset', presetModel: 'roblox', presetFace: 'wink', presetHat: 'rudolph', presetOutfitColor: '#22c55e', x: 0.66, y: 0.83, targetX: 0.66, targetY: 0.83, walkPhase: 1.8, nextMoveAt: 3500 }
+        ];
+
+        const snowflakes = Array.from({ length: 42 }, () => ({
+            x: Math.random(),
+            y: Math.random(),
+            r: 1.2 + Math.random() * 2.2,
+            speed: 0.0008 + Math.random() * 0.0014,
+            drift: (Math.random() - 0.5) * 0.0005
+        }));
+
+        function enterStreetWorld() {
+            const isDrawTabOpen = !document.getElementById('draw-container').classList.contains('hidden');
+            if (isDrawTabOpen || window.appState.charType === 'custom') {
+                if (hasUserDrawn && drawCanvas) {
+                    window.appState.charType = 'custom';
+                    window.appState.customDataUrl = drawCanvas.toDataURL('image/png');
+                } else if (!window.appState.customDataUrl) {
+                    window.appState.charType = 'preset';
+                }
+            }
+
+            if (window.appState.charType === 'custom' && window.appState.customDataUrl) {
+                myCustomImgCache = new Image();
+                myCustomImgCache.src = window.appState.customDataUrl;
+            } else {
+                myCustomImgCache = null;
+            }
+
+            // 메모리 절약: 밤거리 입장 시 그리기 Undo 히스토리(ImageData 배열) 해제
+            drawHistory = [];
+
+            myPlayer = {
+                id: window.appState.userId,
+                name: window.appState.userName || '참여자',
+                role: window.appState.role,
+                charType: window.appState.charType,
+                presetModel: window.appState.presetModel,
+                presetFace: window.appState.presetFace,
+                presetHat: window.appState.presetHat,
+                presetOutfitColor: window.appState.presetOutfitColor,
+                customDataUrl: window.appState.customDataUrl,
+                x: 0.5,
+                y: 0.82,
+                targetX: 0.5,
+                targetY: 0.82,
+                bubbleText: '',
+                bubbleExpire: 0,
+                walkPhase: 0
+            };
+
+            document.getElementById('step-login').classList.add('hidden');
+            document.getElementById('step-character').classList.add('hidden');
+            document.getElementById('step-world').classList.remove('hidden');
+
+            // 세션 캐시 저장 및 모바일 뒤로가기 이탈 방어 히스토리 등록
+            saveSessionCache();
+            try {
+                history.pushState({ step: 'world' }, '', window.location.href);
+            } catch (e) {}
+
+            // 강사 모드일 때 강사 제어판 자동 표시
+            const teacherPanel = document.getElementById('teacher-bgm-panel');
+            if (teacherPanel) {
+                if (window.appState.role === 'teacher') {
+                    teacherPanel.classList.remove('hidden');
+                } else {
+                    teacherPanel.classList.add('hidden');
+                }
+            }
+
+            initWorldCanvas();
+            updateOnlineCount();
+
+            if (typeof window.syncMyPlayerToCloud === 'function') {
+                window.syncMyPlayerToCloud(myPlayer);
+            }
+
+            setTimeout(() => {
+                const hint = document.getElementById('move-hint');
+                if (hint) hint.classList.add('opacity-0');
+            }, 6000);
+        }
+
+        function toggleTeacherPanelQuick() {
+            const panel = document.getElementById('teacher-bgm-panel');
+            if (!panel) return;
+            panel.classList.toggle('hidden');
+        }
+
+        function initWorldCanvas() {
+            worldCanvas = document.getElementById('world-canvas');
+            if (!worldCanvas) return;
+            wCtx = worldCanvas.getContext('2d');
+
+            function resizeWorld() {
+                if (!worldCanvas) return;
+                worldCanvas.width = window.innerWidth;
+                worldCanvas.height = window.innerHeight;
+            }
+            resizeWorld();
+
+            if (!isWorldStarted) {
+                isWorldStarted = true;
+                window.addEventListener('resize', resizeWorld);
+
+                function handleMoveTap(e) {
+                    if (!myPlayer || !worldCanvas) return;
+                    const rect = worldCanvas.getBoundingClientRect();
+                    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+                    const nx = Math.max(0.08, Math.min(0.92, (clientX - rect.left) / rect.width));
+                    const ny = Math.max(0.68, Math.min(0.90, (clientY - rect.top) / rect.height));
+                    myPlayer.targetX = nx;
+                    myPlayer.targetY = ny;
+                    clickRipple = { x: nx, y: ny, born: performance.now() };
+                    if (typeof window.syncMyPlayerToCloud === 'function') {
+                        window.syncMyPlayerToCloud(myPlayer);
+                    }
+                }
+
+                worldCanvas.addEventListener('click', handleMoveTap);
+                worldCanvas.addEventListener('touchstart', handleMoveTap, { passive: true });
+                requestAnimationFrame(worldLoop);
+            }
+        }
+
+        function updateOnlineCount() {
+            const now = Date.now();
+            Object.keys(window.remotePlayers).forEach(uid => {
+                if (window.remotePlayers[uid].lastSeen && now - window.remotePlayers[uid].lastSeen > 180000) {
+                    delete window.remotePlayers[uid];
+                }
+            });
+            const remoteCount = Object.keys(window.remotePlayers).length;
+            const aiCount = (remoteCount === 0 && window.appState.showAiFriends) ? aiFriends.length : 0;
+            const total = 1 + remoteCount + aiCount;
+            const el = document.getElementById('online-count');
+            if (el) el.textContent = `참여자 ${total}명`;
+        }
+
+        function drawNightLakeAndTree(ctx, W, H, t) {
+            if (customBgImageObj) {
+                ctx.drawImage(customBgImageObj, 0, 0, W, H);
+                ctx.fillStyle = 'rgba(7, 11, 22, 0.28)';
+                ctx.fillRect(0, 0, W, H);
+            } else {
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.68);
+                skyGrad.addColorStop(0, '#050814');
+                skyGrad.addColorStop(0.55, '#0f1b3d');
+                skyGrad.addColorStop(1, '#1e3a6e');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, W, H * 0.68);
+
+                // 달빛
+                ctx.fillStyle = '#fef9c3';
+                ctx.beginPath();
+                ctx.arc(W * 0.82, H * 0.16, Math.min(W, H) * 0.045, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 잔잔한 겨울 호수
+                const lakeGrad = ctx.createLinearGradient(0, H * 0.56, 0, H * 0.72);
+                lakeGrad.addColorStop(0, '#0c2448');
+                lakeGrad.addColorStop(1, '#163b6d');
+                ctx.fillStyle = lakeGrad;
+                ctx.fillRect(0, H * 0.56, W, H * 0.16);
+
+                // 호수 위 트리 불빛 반사
+                ctx.fillStyle = 'rgba(253, 224, 71, 0.18)';
+                ctx.beginPath();
+                ctx.ellipse(W * 0.5, H * 0.64, W * 0.12, H * 0.04, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 눈 덮인 산책로 바닥
+                const groundGrad = ctx.createLinearGradient(0, H * 0.68, 0, H);
+                groundGrad.addColorStop(0, '#cbd5e1');
+                groundGrad.addColorStop(0.35, '#e2e8f0');
+                groundGrad.addColorStop(1, '#94a3b8');
+                ctx.fillStyle = groundGrad;
+                ctx.fillRect(0, H * 0.68, W, H * 0.32);
+            }
+
+            // 중앙 대형 크리스마스 트리
+            const tx = W * 0.5;
+            const ty = H * 0.68;
+            const treeH = Math.min(H * 0.42, 310);
+            const treeW = treeH * 0.68;
+
+            ctx.fillStyle = '#451a03';
+            ctx.fillRect(tx - treeW * 0.08, ty - treeH * 0.12, treeW * 0.16, treeH * 0.14);
+
+            const tiers = [
+                { yOff: 0.12, h: 0.42, w: 1.0, col: '#065f46' },
+                { yOff: 0.36, h: 0.38, w: 0.78, col: '#047857' },
+                { yOff: 0.58, h: 0.36, w: 0.54, col: '#059669' }
+            ];
+            tiers.forEach(tr => {
+                ctx.fillStyle = tr.col;
+                ctx.beginPath();
+                ctx.moveTo(tx, ty - treeH * (tr.yOff + tr.h));
+                ctx.lineTo(tx - treeW * 0.5 * tr.w, ty - treeH * tr.yOff);
+                ctx.lineTo(tx + treeW * 0.5 * tr.w, ty - treeH * tr.yOff);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // 트리 꼭대기 별
+            const starPulse = 1 + Math.sin(t * 0.005) * 0.12;
+            ctx.save();
+            ctx.translate(tx, ty - treeH * 0.96);
+            ctx.scale(starPulse, starPulse);
+            ctx.fillStyle = '#facc15';
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+                const rad = i % 2 === 0 ? 15 : 6;
+                const ang = (i * Math.PI) / 5 - Math.PI / 2;
+                ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+
+            // 반짝이는 트리 전구 오너먼트
+            const bulbColors = ['#facc15', '#f87171', '#38bdf8', '#fb923c', '#a78bfa'];
+            for (let i = 0; i < 14; i++) {
+                const ratio = (i + 1) / 15;
+                const by = ty - treeH * (0.18 + ratio * 0.68);
+                const spread = treeW * 0.42 * (1 - ratio * 0.85);
+                const bx = tx + Math.sin(i * 2.4) * spread;
+                const blink = 0.55 + 0.45 * Math.sin(t * 0.004 + i);
+                ctx.globalAlpha = blink;
+                ctx.fillStyle = bulbColors[i % bulbColors.length];
+                ctx.beginPath();
+                ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.globalAlpha = 1;
+
+            // 바닥 터치 목표 링 표시
+            if (clickRipple) {
+                const age = t - clickRipple.born;
+                if (age < 900) {
+                    const p = age / 900;
+                    ctx.strokeStyle = `rgba(250, 204, 21, ${1 - p})`;
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.ellipse(clickRipple.x * W, clickRipple.y * H + 26, 10 + p * 26, 4 + p * 10, 0, 0, Math.PI * 2);
+                    ctx.stroke();
+                } else {
+                    clickRipple = null;
+                }
+            }
+        }
+
+        // 소원 풍등 추가 및 1분간 하늘 유영 애니메이션
+        window.spawnLanternOnCanvas = function(id, author, text, startX) {
+            window.lanterns.push({
+                id,
+                author: author || '친구',
+                text: text || '메리 크리스마스!',
+                x: typeof startX === 'number' ? startX : (0.2 + Math.random() * 0.6),
+                y: 0.72,
+                swaySeed: Math.random() * Math.PI * 2,
+                bornAt: Date.now()
+            });
+        };
+
+        function updateAndDrawLanterns(ctx, W, H, t) {
+            const now = Date.now();
+            window.lanterns = window.lanterns.filter(l => now - l.bornAt < 60000);
+
+            window.lanterns.forEach(l => {
+                const progress = (now - l.bornAt) / 60000;
+                const curY = (0.72 - progress * 0.64) * H;
+                const curX = l.x * W + Math.sin(t * 0.0012 + l.swaySeed) * 24;
+                const alpha = progress > 0.88 ? Math.max(0, (1 - progress) / 0.12) : 1;
+
+                ctx.save();
+                ctx.globalAlpha = alpha;
+
+                // 따뜻한 등불 후광
+                const glow = ctx.createRadialGradient(curX, curY, 4, curX, curY, 34);
+                glow.addColorStop(0, 'rgba(253, 224, 71, 0.75)');
+                glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+                ctx.fillStyle = glow;
+                ctx.beginPath();
+                ctx.arc(curX, curY, 34, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 풍등 몸체
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.roundRect(curX - 13, curY - 17, 26, 32, 7);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.roundRect(curX - 9, curY - 12, 18, 22, 5);
+                ctx.fill();
+
+                // 소원 문구 배너
+                const label = `${l.author}: ${l.text}`;
+                ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
+                const tw = ctx.measureText(label).width + 18;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
+                ctx.beginPath();
+                ctx.roundRect(curX - tw / 2, curY - 42, tw, 22, 11);
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.textAlign = 'center';
+                ctx.fillText(label, curX, curY - 26);
+
+                ctx.restore();
+            });
+        }
+
+        function updateAndDrawCharacters(ctx, W, H, t) {
+            const remoteList = Object.values(window.remotePlayers);
+            const activeAi = (remoteList.length === 0 && window.appState.showAiFriends) ? aiFriends : [];
+
+            // AI 친구 자연스러운 산책 이동
+            activeAi.forEach(ai => {
+                if (t > ai.nextMoveAt) {
+                    ai.targetX = 0.18 + Math.random() * 0.64;
+                    ai.targetY = 0.74 + Math.random() * 0.13;
+                    ai.nextMoveAt = t + 4500 + Math.random() * 4000;
+                }
+            });
+
+            const allPlayers = [];
+            if (myPlayer) allPlayers.push(myPlayer);
+            remoteList.forEach(p => allPlayers.push(p));
+            activeAi.forEach(ai => allPlayers.push(ai));
+
+            // Y좌표 기준 정렬(원근감)
+            allPlayers.sort((a, b) => a.y - b.y);
+
+            allPlayers.forEach(p => {
+                const dx = p.targetX - p.x;
+                const dy = p.targetY - p.y;
+                const dist = Math.hypot(dx, dy);
+                if (dist > 0.002) {
+                    const step = Math.min(dist, 0.0032);
+                    p.x += (dx / dist) * step;
+                    p.y += (dy / dist) * step;
+                    p.walkPhase = (p.walkPhase || 0) + 0.25;
+                } else {
+                    p.walkPhase = 0;
+                }
+
+                const px = p.x * W;
+                const py = p.y * H;
+
+                // 바닥 그림자
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+                ctx.beginPath();
+                ctx.ellipse(px, py + 28, 22, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 캐릭터 렌더링
+                if (p.charType === 'custom' && p.customDataUrl) {
+                    let imgObj = (p === myPlayer) ? myCustomImgCache : p.customImg;
+                    if (!imgObj) {
+                        imgObj = new Image();
+                        imgObj.src = p.customDataUrl;
+                        if (p === myPlayer) myCustomImgCache = imgObj;
+                        else p.customImg = imgObj;
+                    }
+                    if (imgObj.complete && imgObj.naturalWidth > 0) {
+                        const bob = Math.sin(p.walkPhase || 0) * 3;
+                        ctx.drawImage(imgObj, px - 32, py - 38 + bob, 64, 60);
+                    } else {
+                        drawPresetCharacterOnCtx(ctx, px, py, 0.85, p, p.walkPhase);
+                    }
+                } else {
+                    drawPresetCharacterOnCtx(ctx, px, py, 0.85, p, p.walkPhase);
+                }
+
+                // 이름표
+                const tag = (p.role === 'teacher' ? '🎅 ' : '') + p.name;
+                ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
+                const nw = ctx.measureText(tag).width + 16;
+                ctx.fillStyle = p === myPlayer ? 'rgba(251, 191, 36, 0.92)' : 'rgba(15, 23, 42, 0.82)';
+                ctx.beginPath();
+                ctx.roundRect(px - nw / 2, py + 34, nw, 21, 10);
+                ctx.fill();
+                ctx.fillStyle = p === myPlayer ? '#0f172a' : '#f8fafc';
+                ctx.textAlign = 'center';
+                ctx.fillText(tag, px, py + 49);
+
+                // 캐릭터 머리 위 말풍선 (채팅 시)
+                if (p.bubbleText && p.bubbleExpire > Date.now()) {
+                    ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
+                    const bw = ctx.measureText(p.bubbleText).width + 18;
+                    ctx.fillStyle = '#ffffff';
+                    ctx.beginPath();
+                    ctx.roundRect(px - bw / 2, py - 74, bw, 24, 12);
+                    ctx.fill();
+                    ctx.fillStyle = '#0f172a';
+                    ctx.fillText(p.bubbleText, px, py - 57);
+                }
+            });
+        }
+
+        function drawSnowfall(ctx, W, H, t) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+            snowflakes.forEach(f => {
+                f.y += f.speed;
+                f.x += f.drift + Math.sin(t * 0.001 + f.y * 10) * 0.0002;
+                if (f.y > 1) { f.y = 0; f.x = Math.random(); }
+                if (f.x > 1) f.x = 0;
+                if (f.x < 0) f.x = 1;
+
+                ctx.beginPath();
+                ctx.arc(f.x * W, f.y * H, f.r, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        // 발열 및 CPU 부하 방지: 36fps 프레임 제한 및 백그라운드(비활성) 시 렌더링/오디오 일시중지
+        let lastFrameTime = 0;
+        let lastCleanupTime = 0;
+        const TARGET_FRAME_INTERVAL = 1000 / 36; // 초당 약 36프레임으로 발열 최소화
+        let wasBgmPlayingBeforeHide = false;
+
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                // 백그라운드로 내려갈 때 세션 저장 및 BGM 일시정지 (발열/배터리 소모 차단)
+                saveSessionCache();
+                if (isBgmPlaying) {
+                    wasBgmPlayingBeforeHide = true;
+                    stopBgm();
+                }
+            } else {
+                // 다시 화면으로 돌아왔을 때 시간 만료 여부 체크
+                const cached = loadSessionCache();
+                if (!cached && document.getElementById('step-login').classList.contains('hidden')) {
+                    // 30분 이상 지나서 복귀한 경우 안내 후 초기화
+                    if (window.appState.userName) {
+                        showToast('오랜 시간 자리를 비워 초기화되었습니다.');
+                        goToInitialScreen();
+                        return;
+                    }
+                }
+                if (wasBgmPlayingBeforeHide && window.appState.currentBgm !== 'off') {
+                    wasBgmPlayingBeforeHide = false;
+                    startBgm(window.appState.currentBgm);
+                }
+            }
+        });
+
+        function worldLoop(t) {
+            requestAnimationFrame(worldLoop);
+
+            // 화면이 백그라운드 상태이거나 월드 화면이 아니면 GPU/CPU 연산 건너뜀
+            if (document.hidden || !wCtx || !worldCanvas || document.getElementById('step-world').classList.contains('hidden')) {
+                return;
+            }
+
+            // 프레임 레이트 제한으로 모바일 발열 방지
+            if (t - lastFrameTime < TARGET_FRAME_INTERVAL) return;
+            lastFrameTime = t;
+
+            // 15초마다 접속 종료된 원격 플레이어 메모리 정리
+            if (t - lastCleanupTime > 15000) {
+                lastCleanupTime = t;
+                updateOnlineCount();
+            }
+
+            const W = worldCanvas.width;
+            const H = worldCanvas.height;
+            wCtx.clearRect(0, 0, W, H);
+            drawNightLakeAndTree(wCtx, W, H, t);
+            updateAndDrawLanterns(wCtx, W, H, t);
+            updateAndDrawCharacters(wCtx, W, H, t);
+            drawSnowfall(wCtx, W, H, t);
+        }
+
+        // ==========================================
+        // 6. 소원 전송 / 실시간 채팅 / 채팅창 투명도 & 좌우 전환
+        // ==========================================
+        function toggleInputMode() {
+            const btn = document.getElementById('input-mode-btn');
+            const input = document.getElementById('wish-input');
+            const subBtn = document.getElementById('bottom-submit-btn');
+            if (window.appState.inputMode === 'wish') {
+                window.appState.inputMode = 'chat';
+                btn.textContent = '💬 채팅';
+                btn.className = 'px-3.5 py-3 rounded-2xl bg-sky-400/25 border border-sky-400/60 text-sky-300 font-bold text-base whitespace-nowrap transition-all active:scale-95';
+                input.placeholder = '모두에게 보낼 채팅 메시지를 입력하세요...';
+                subBtn.textContent = '채팅전송 💬';
+                subBtn.className = 'px-4 py-3 rounded-2xl bg-gradient-to-r from-sky-400 to-blue-500 text-slate-950 font-bold text-base whitespace-nowrap shadow-md hover:brightness-110 active:scale-95 transition-all';
+            } else {
+                window.appState.inputMode = 'wish';
+                btn.textContent = '🏮 소원';
+                btn.className = 'px-3.5 py-3 rounded-2xl bg-amber-400/25 border border-amber-400/60 text-amber-300 font-bold text-base whitespace-nowrap transition-all active:scale-95';
+                input.placeholder = '소원을 적고 노란 등불을 띄워보세요...';
+                subBtn.textContent = '소원전송 ✨';
+                subBtn.className = 'px-4 py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-bold text-base whitespace-nowrap shadow-md hover:brightness-110 active:scale-95 transition-all';
+            }
+            input.focus();
+        }
+
+        function handleBottomSubmit(event) {
+            event.preventDefault();
+            const input = document.getElementById('wish-input');
+            const text = input ? input.value.trim() : '';
+            if (!text) return;
+
+            const author = window.appState.userName || '참여자';
+            if (window.appState.inputMode === 'wish') {
+                const wishId = 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                const startX = myPlayer ? myPlayer.x : 0.5;
+                window.spawnLanternOnCanvas(wishId, author, text, startX);
+                if (typeof window.publishWishToCloud === 'function') {
+                    window.publishWishToCloud(wishId, author, text, startX);
+                }
+                showToast('소원 등불이 밤하늘로 떠올랐습니다! 🏮');
+            } else {
+                const chatId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+                window.chatMessages.push({ id: chatId, author, role: window.appState.role, text });
+                window.appendChatMessageUI(author, window.appState.role, text);
+                if (myPlayer) {
+                    myPlayer.bubbleText = text;
+                    myPlayer.bubbleExpire = Date.now() + 5000;
+                    if (typeof window.syncMyPlayerToCloud === 'function') {
+                        window.syncMyPlayerToCloud(myPlayer);
+                    }
+                }
+                if (typeof window.publishChatToCloud === 'function') {
+                    window.publishChatToCloud(chatId, author, window.appState.role, text);
+                }
+            }
+            input.value = '';
+        }
+
+        window.appendChatMessageUI = function(author, role, text) {
+            const list = document.getElementById('chat-messages-list');
+            if (!list) return;
+            // DOM 메모리 부하 방지: 최대 60개 메시지만 유지
+            while (list.children.length > 60) {
+                list.removeChild(list.firstChild);
+            }
+            const row = document.createElement('div');
+            row.className = 'leading-snug break-words';
+            const prefix = role === 'teacher' ? '🎅 ' : '';
+            row.innerHTML = `<span class="font-bold text-amber-300">${prefix}${escapeHtml(author)}:</span> <span class="text-white">${escapeHtml(text)}</span>`;
+            list.appendChild(row);
+            list.scrollTop = list.scrollHeight;
+
+            if (list.classList.contains('hidden')) {
+                const badge = document.getElementById('chat-badge');
+                if (badge) badge.classList.remove('hidden');
+            }
+        };
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        let chatOpacityStep = 0;
+        function cycleChatOpacity() {
+            const drawer = document.getElementById('chat-drawer');
+            if (!drawer) return;
+            chatOpacityStep = (chatOpacityStep + 1) % 3;
+            drawer.classList.remove('chat-glass-light', 'chat-glass-medium', 'chat-glass-dark');
+            if (chatOpacityStep === 0) drawer.classList.add('chat-glass-light');
+            else if (chatOpacityStep === 1) drawer.classList.add('chat-glass-medium');
+            else drawer.classList.add('chat-glass-dark');
+        }
+
+        let isChatRight = false;
+        function toggleChatSide() {
+            const drawer = document.getElementById('chat-drawer');
+            const btn = document.getElementById('chat-side-btn');
+            if (!drawer || !btn) return;
+            isChatRight = !isChatRight;
+            if (isChatRight) {
+                drawer.classList.remove('left-3');
+                drawer.classList.add('right-3');
+                btn.textContent = '좌측이동';
+            } else {
+                drawer.classList.remove('right-3');
+                drawer.classList.add('left-3');
+                btn.textContent = '우측이동';
+            }
+        }
+
+        function toggleChatDrawer() {
+            const list = document.getElementById('chat-messages-list');
+            const btn = document.getElementById('chat-toggle-btn');
+            const badge = document.getElementById('chat-badge');
+            if (!list || !btn) return;
+            const isHidden = list.classList.toggle('hidden');
+            btn.textContent = isHidden ? '펼치기 ▴' : '접기 ▾';
+            if (!isHidden && badge) badge.classList.add('hidden');
+        }
+
+        // ==========================================
+        // 7. 초기 프리뷰 렌더링, URL 파라미터(?role=student), 세션 복원 및 QR 모달
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            renderOlafPreview();
+            const params = new URLSearchParams(window.location.search);
+            const isStudentLink = params.get('role') === 'student';
+
+            // 30분 이내 백그라운드 새로고침 복귀인지 확인
+            const cached = loadSessionCache();
+            if (cached && cached.userName) {
+                window.appState.userId = cached.userId || window.appState.userId;
+                window.appState.userName = cached.userName;
+                window.appState.role = isStudentLink ? 'student' : (cached.role || 'student');
+                window.appState.charType = cached.charType || 'preset';
+                window.appState.presetModel = cached.presetModel || 'olaf';
+                window.appState.presetFace = cached.presetFace || 'happy';
+                window.appState.presetHat = cached.presetHat || 'none';
+                window.appState.presetOutfitColor = cached.presetOutfitColor || '#38bdf8';
+                window.appState.customDataUrl = cached.customDataUrl || null;
+
+                const nameInput = document.getElementById('username-input');
+                if (nameInput) nameInput.value = cached.userName;
+                selectRole(window.appState.role);
+
+                if (cached.inWorld) {
+                    enterStreetWorld();
+                    showToast(`${cached.userName}님, 이전 화면으로 자동 복귀했습니다 ✨`);
+                    return;
+                }
+            }
+
+            if (isStudentLink) {
+                selectRole('student');
+            }
+        });
+
+        // 모바일 뒤로가기 버튼 누를 때 브라우저 이탈 대신 안전한 단계 이동 처리
+        window.addEventListener('popstate', () => {
+            const worldStep = document.getElementById('step-world');
+            const charStep = document.getElementById('step-character');
+            if (worldStep && !worldStep.classList.contains('hidden')) {
+                reopenCharacterEditor();
+                showToast('캐릭터 꾸미기 화면으로 이동했습니다.');
+            } else if (charStep && !charStep.classList.contains('hidden')) {
+                backToLogin();
+            }
+        });
+
+        // 처음으로 돌아가기 (명시적 초기화 시 캐시 완전 삭제)
+        function goToInitialScreen() {
+            stopBgm();
+            clearSessionCache();
+            document.getElementById('step-world').classList.add('hidden');
+            document.getElementById('step-character').classList.add('hidden');
+            document.getElementById('step-login').classList.remove('hidden');
+            showToast('초기화되어 첫 화면으로 돌아왔습니다.');
+        }
+
+        // 학생 초대 QR & 주소 모달 열기/닫기
+        function getStudentInviteUrl() {
+            const url = new URL(window.location.href);
+            url.searchParams.set('role', 'student');
+            return url.toString();
+        }
+
+        function openStudentInviteModal() {
+            const inviteUrl = getStudentInviteUrl();
+            const qrImg = document.getElementById('student-qr-img');
+            const urlText = document.getElementById('student-invite-url-text');
+            if (qrImg) {
+                qrImg.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(inviteUrl)}`;
+            }
+            if (urlText) {
+                urlText.textContent = inviteUrl;
+            }
+            document.getElementById('student-invite-modal').classList.remove('hidden');
+        }
+
+        function closeStudentInviteModal() {
+            document.getElementById('student-invite-modal').classList.add('hidden');
+        }
+
+        function copyStudentInviteUrl() {
+            const inviteUrl = getStudentInviteUrl();
+            const temp = document.createElement('textarea');
+            temp.value = inviteUrl;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast('학생 입장 주소가 복사되었습니다! 📋');
+            } catch (e) {
+                showToast('주소를 길게 눌러 복사해 주세요.');
+            }
+            document.body.removeChild(temp);
+        }
+
+        // ==========================================
+        // 8. 현재 밤거리 캔버스 화면 기념사진 캡처 저장
+        // ==========================================
+        function captureWorldSnapshot() {
+            if (!worldCanvas) {
+                showToast('캡처할 화면이 준비되지 않았습니다.');
+                return;
+            }
+            try {
+                // 버튼·채팅창 등 UI를 제외한 순수 캔버스 장면(배경+트리+캐릭터+소원등불)을 PNG로 추출
+                const dataUrl = worldCanvas.toDataURL('image/png');
+                const link = document.createElement('a');
+                const now = new Date();
+                const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
+                link.download = `크리스마스_소원거리_${stamp}.png`;
+                link.href = dataUrl;
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast('크리스마스 소원 거리 기념사진이 저장되었습니다! 📸');
+            } catch (e) {
+                showToast('이미지 보안 제한으로 캡처에 실패했습니다.');
+            }
+        }
+    </script>
+</body>
+</html>
