@@ -292,70 +292,74 @@
     <!-- ========================================== -->
     <!-- STEP 3: 크리스마스 밤거리 & 소원 풍등 메인 화면 -->
     <!-- ========================================== -->
-    <section id="step-world" class="hidden w-full h-full relative flex flex-col justify-between overflow-hidden">
-        
-        <!-- 전체 배경 및 캐릭터/트리/등불 캔버스 -->
-        <canvas id="world-canvas" class="absolute inset-0 w-full h-full block z-0"></canvas>
+    <section id="step-world" class="hidden relative w-full h-full flex flex-col justify-between overflow-hidden select-none">
+        <!-- 배경 & 캐릭터 & 등불 2D 캔버스 -->
+        <canvas id="world-canvas" class="absolute inset-0 w-full h-full block cursor-pointer z-0"></canvas>
 
-        <!-- 상단 HUD (가로 모드 최적화 콤팩트 버튼 바) -->
-        <header class="relative z-10 px-2.5 py-2 flex flex-col gap-1.5 pointer-events-none">
+        <!-- 상단 HUD (모바일 가로 화면 극대화용 픽토그램 아이콘 바) -->
+        <header class="relative z-10 px-2.5 py-1.5 flex flex-col gap-1.5 pointer-events-none">
             <div class="flex items-center justify-between gap-1.5 w-full">
-                <!-- 좌측: 참여자 수 & BGM & 캡처 (슬림 콤팩트) -->
-                <div class="flex items-center gap-1.5 pointer-events-auto overflow-x-auto no-scrollbar">
-                    <div class="glass-panel px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow border border-white/15 whitespace-nowrap shrink-0">
+                <!-- 좌측: 참여자 수 & BGM & 캡처 (픽토그램) -->
+                <div class="flex items-center gap-1.5 pointer-events-auto">
+                    <div title="현재 참여자 수" class="glass-panel px-2.5 py-1.5 rounded-full flex items-center gap-1 shadow border border-white/15 whitespace-nowrap">
                         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
-                        <span class="text-xs font-bold text-amber-300 whitespace-nowrap" id="online-count">참여자 1명</span>
+                        <span class="text-xs font-bold text-amber-300" id="online-count">👥 1</span>
                     </div>
-                    <button type="button" id="bgm-toggle-btn" onclick="toggleAudioPlayback()" 
-                        class="glass-panel px-2.5 py-1 rounded-full text-xs font-bold text-white hover:bg-slate-800 shadow border border-white/15 active:scale-95 whitespace-nowrap shrink-0">
-                        🔇 음악
+                    <button type="button" id="bgm-toggle-btn" onclick="toggleAudioPlayback()" title="배경음악 켜기/끄기"
+                        class="glass-panel w-8 h-8 rounded-full flex items-center justify-center text-sm text-white hover:bg-slate-800 shadow border border-white/15 active:scale-95">
+                        🔇
                     </button>
-                    <button type="button" onclick="captureWorldSnapshot()" title="현재 밤거리 화면을 사진으로 저장"
-                        class="glass-panel px-2.5 py-1 rounded-full text-xs font-bold text-emerald-300 hover:bg-slate-800 shadow border border-emerald-400/30 active:scale-95 whitespace-nowrap shrink-0">
-                        📸 캡처
+                    <button type="button" onclick="captureWorldSnapshot()" title="화면 기념사진 캡처"
+                        class="glass-panel w-8 h-8 rounded-full flex items-center justify-center text-sm text-emerald-300 hover:bg-slate-800 shadow border border-emerald-400/30 active:scale-95">
+                        📸
                     </button>
                 </div>
 
-                <!-- 우측: 강사 설정 & 캐릭터 다시꾸미기 & 처음으로 (슬림 콤팩트) -->
+                <!-- 우측: 강사 설정(강사 전용) & 캐릭터 다시꾸미기 & 처음으로 (픽토그램) -->
                 <div class="flex items-center gap-1.5 pointer-events-auto shrink-0">
-                    <button type="button" onclick="toggleTeacherPanelQuick()" title="강사 제어판 열기/닫기"
-                        class="glass-panel px-2.5 py-1 rounded-full text-xs font-bold text-amber-300 hover:bg-slate-800 shadow border border-amber-400/30 active:scale-95 whitespace-nowrap">
-                        🎅 설정
+                    <button type="button" id="teacher-settings-btn" onclick="toggleTeacherPanelQuick()" title="강사 설정 열기/닫기"
+                        class="hidden glass-panel w-8 h-8 rounded-full flex items-center justify-center text-sm text-amber-300 hover:bg-slate-800 shadow border border-amber-400/40 active:scale-95">
+                        🎅
                     </button>
-                    <button type="button" onclick="reopenCharacterEditor()" 
-                        class="glass-panel px-2.5 py-1 rounded-full text-xs font-bold text-white hover:bg-slate-800 shadow border border-white/15 active:scale-95 whitespace-nowrap">
-                        🎨 캐릭터
+                    <button type="button" onclick="reopenCharacterEditor()" title="내 캐릭터 다시 꾸미기"
+                        class="glass-panel w-8 h-8 rounded-full flex items-center justify-center text-sm text-white hover:bg-slate-800 shadow border border-white/15 active:scale-95">
+                        🎨
                     </button>
-                    <button type="button" onclick="goToInitialScreen()" 
-                        class="glass-panel px-2.5 py-1 rounded-full text-xs font-bold text-rose-200 hover:bg-slate-800 shadow border border-rose-400/30 active:scale-95 whitespace-nowrap">
-                        🚪 처음
+                    <button type="button" onclick="goToInitialScreen()" title="처음 화면으로 돌아가기"
+                        class="glass-panel w-8 h-8 rounded-full flex items-center justify-center text-sm text-rose-200 hover:bg-slate-800 shadow border border-rose-400/30 active:scale-95">
+                        🚪
                     </button>
                 </div>
             </div>
 
-            <!-- 강사 전용 BGM & 배경 이미지 & 학생 초대 컨트롤러 (콤팩트) -->
-            <div id="teacher-bgm-panel" class="hidden pointer-events-auto self-end glass-panel px-3 py-1.5 rounded-xl flex flex-wrap items-center gap-1.5 border border-amber-400/40 shadow-xl">
-                <span class="text-xs font-bold text-amber-300 whitespace-nowrap">🎅 강사:</span>
-                <button type="button" onclick="openStudentInviteModal()" class="bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold px-2.5 py-1 rounded-lg border border-sky-300 transition-all shadow whitespace-nowrap">
-                    📱 학생 QR
+            <!-- 강사 전용 제어판 (학생 화면에서는 절대 보이지 않음) -->
+            <div id="teacher-bgm-panel" class="hidden pointer-events-auto self-end glass-panel px-2.5 py-1.5 rounded-2xl flex flex-wrap items-center gap-1.5 border border-amber-400/40 shadow-xl">
+                <button type="button" onclick="openStudentInviteModal()" title="학생 초대 QR코드" class="bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-bold px-2 py-1 rounded-lg border border-sky-300 transition-all shadow whitespace-nowrap">
+                    📱 QR
                 </button>
-                <select id="bgm-selector" onchange="changeTeacherBgm(this.value)" 
-                    class="bg-slate-900 text-white text-xs font-bold rounded-lg px-2 py-1 border border-slate-600 focus:outline-none focus:border-amber-400 max-w-[130px]">
+                <select id="theme-selector" onchange="changeTeacherTheme(this.value)" title="배경 테마 선택"
+                    class="bg-slate-900 text-amber-200 text-xs font-bold rounded-lg px-2 py-1 border border-slate-600 focus:outline-none focus:border-amber-400">
+                    <option value="christmas">🎄 크리스마스</option>
+                    <option value="rapunzel">🏮 라푼젤 호수</option>
+                    <option value="meadow">🌳 잔디밭 나무</option>
+                </select>
+                <select id="bgm-selector" onchange="changeTeacherBgm(this.value)" title="모두에게 들릴 배경음악 선택"
+                    class="bg-slate-900 text-white text-xs font-bold rounded-lg px-2 py-1 border border-slate-600 focus:outline-none focus:border-amber-400 max-w-[115px]">
                     <option value="jingle">🔔 징글벨</option>
                     <option value="silent">🌙 고요한 밤</option>
                     <option value="wish">🎄 We Wish You</option>
-                    <option value="off">🔇 음악 정지</option>
+                    <option value="off">🔇 음악 끄기</option>
                 </select>
-                <label class="cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-2.5 py-1 rounded-lg border border-amber-300 transition-all flex items-center gap-1 shadow whitespace-nowrap">
-                    <span>🎵 음원추가</span>
+                <label title="내 기기 음원 추가" class="cursor-pointer bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-2 py-1 rounded-lg border border-amber-300 transition-all flex items-center shadow whitespace-nowrap">
+                    <span>🎵+</span>
                     <input type="file" id="bgm-upload-input" accept="audio/*" class="hidden" onchange="handleMusicUpload(event)">
                 </label>
-                <label class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg border border-indigo-400/50 transition-all flex items-center gap-1 shadow whitespace-nowrap">
-                    <span>🖼️ 배경변경</span>
+                <label title="배경 사진 직접 업로드" class="cursor-pointer bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold px-2 py-1 rounded-lg border border-indigo-400/50 transition-all flex items-center shadow whitespace-nowrap">
+                    <span>🖼️+</span>
                     <input type="file" id="bg-upload-input" accept="image/*" class="hidden" onchange="handleBackgroundUpload(event)">
                 </label>
-                <button type="button" id="toggle-ai-btn" onclick="toggleAiFriends()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg border border-emerald-400/50 transition-all shadow whitespace-nowrap">
-                    🦌 가상친구: ON
+                <button type="button" id="toggle-ai-btn" onclick="toggleAiFriends()" title="가상 친구 표시 여부" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-lg border border-emerald-400/50 transition-all shadow whitespace-nowrap">
+                    🦌 ON
                 </button>
                 <button type="button" id="reset-bg-btn" onclick="resetToDefaultBackground()" class="hidden bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-2 py-1 rounded-lg whitespace-nowrap">
                     기본배경
@@ -365,48 +369,48 @@
 
         <!-- 중앙 안내 힌트 (터치 이동 안내) -->
         <div id="move-hint" class="relative z-10 mx-auto pointer-events-none transition-opacity duration-1000">
-            <span class="px-3.5 py-1 rounded-full bg-slate-950/75 border border-white/15 text-xs font-bold text-amber-200 backdrop-blur-md shadow">
-                💡 바닥을 터치하면 캐릭터가 걸어가요!
+            <span class="px-3 py-1 rounded-full bg-slate-950/75 border border-white/15 text-xs font-bold text-amber-200 backdrop-blur-md shadow">
+                💡 바닥을 터치하면 캐릭터가 뒤뚱뒤뚱 걸어가요!
             </span>
         </div>
 
         <!-- 좌측(또는 우측) 배치 콤팩트 반투명 실시간 채팅창 -->
-        <aside id="chat-drawer" class="fixed bottom-14 left-2.5 z-20 w-56 sm:w-64 chat-glass-light rounded-xl p-2 flex flex-col justify-between transition-all shadow-lg">
+        <aside id="chat-drawer" class="fixed bottom-12 left-2 z-20 w-52 sm:w-60 chat-glass-light rounded-xl p-1.5 flex flex-col justify-between transition-all shadow-lg">
             <div class="flex items-center justify-between pb-1 border-b border-white/15 mb-1 gap-1">
                 <span class="text-xs font-bold text-sky-300 flex items-center gap-1 drop-shadow whitespace-nowrap">
-                    💬 채팅 <span id="chat-badge" class="hidden px-1 py-0.2 bg-rose-500 text-white rounded-full text-[10px]">N</span>
+                    💬 <span id="chat-badge" class="hidden px-1 py-0.2 bg-rose-500 text-white rounded-full text-[10px]">N</span>
                 </span>
                 <div class="flex items-center gap-1">
                     <button type="button" onclick="cycleChatOpacity()" id="chat-opacity-btn" title="채팅창 투명도 변경"
-                        class="text-[11px] font-bold text-amber-200 hover:text-white px-1.5 py-0.5 rounded bg-slate-900/50 border border-white/10 whitespace-nowrap">
+                        class="text-[10px] font-bold text-amber-200 hover:text-white px-1.5 py-0.5 rounded bg-slate-900/50 border border-white/10 whitespace-nowrap">
                         투명
                     </button>
                     <button type="button" onclick="toggleChatSide()" id="chat-side-btn" title="왼쪽/오른쪽 이동"
-                        class="text-[11px] font-bold text-slate-200 hover:text-white px-1.5 py-0.5 rounded bg-slate-900/50 border border-white/10 whitespace-nowrap">
+                        class="text-[10px] font-bold text-slate-200 hover:text-white px-1.5 py-0.5 rounded bg-slate-900/50 border border-white/10 whitespace-nowrap">
                         우측
                     </button>
                     <button type="button" onclick="toggleChatDrawer()" id="chat-toggle-btn"
-                        class="text-[11px] font-bold text-slate-100 hover:text-white px-1.5 py-0.5 rounded bg-white/15 whitespace-nowrap">
-                        접기▾
+                        class="text-[10px] font-bold text-slate-100 hover:text-white px-1.5 py-0.5 rounded bg-white/15 whitespace-nowrap">
+                        ▾
                     </button>
                 </div>
             </div>
-            <div id="chat-messages-list" class="overflow-y-auto space-y-1 text-xs max-h-20 pr-1 select-text drop-shadow">
-                <div class="text-slate-100">🎄 소원 거리에 오신 것을 환영합니다!</div>
+            <div id="chat-messages-list" class="overflow-y-auto space-y-1 text-xs max-h-16 pr-1 select-text drop-shadow">
+                <div class="text-slate-100">✨ 소원 거리에 오신 것을 환영합니다!</div>
             </div>
         </aside>
 
         <!-- 하단 영역: 슬림 소원/채팅 통합 입력 바 -->
-        <footer class="relative z-10 px-2.5 pb-2 w-full max-w-md mx-auto flex flex-col">
+        <footer class="relative z-10 px-2 pb-1.5 w-full max-w-md mx-auto flex flex-col">
             <form onsubmit="handleBottomSubmit(event)" class="glass-panel px-2 py-1 rounded-2xl flex items-center gap-1.5 shadow-xl border border-amber-300/35">
                 <button type="button" id="input-mode-btn" onclick="toggleInputMode()" 
-                    class="px-2.5 py-1.5 rounded-xl bg-amber-400/25 border border-amber-400/60 text-amber-300 font-bold text-xs whitespace-nowrap transition-all active:scale-95 shrink-0">
+                    class="px-2 py-1 rounded-xl bg-amber-400/25 border border-amber-400/60 text-amber-300 font-bold text-xs whitespace-nowrap transition-all active:scale-95 shrink-0">
                     🏮 소원
                 </button>
                 <input type="text" id="wish-input" maxlength="36" placeholder="소원을 적고 등불 띄우기..." 
-                    class="flex-1 bg-transparent text-white placeholder-slate-300 text-xs sm:text-sm font-medium focus:outline-none px-1 py-1 min-w-0">
+                    class="flex-1 bg-transparent text-white placeholder-slate-300 text-xs font-medium focus:outline-none px-1 py-1 min-w-0">
                 <button type="submit" id="bottom-submit-btn"
-                    class="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-bold text-xs whitespace-nowrap shadow hover:brightness-110 active:scale-95 transition-all shrink-0">
+                    class="px-2.5 py-1 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950 font-bold text-xs whitespace-nowrap shadow hover:brightness-110 active:scale-95 transition-all shrink-0">
                     전송 ✨
                 </button>
             </form>
@@ -462,7 +466,9 @@
             presetOutfitColor: '#38bdf8',
             customDataUrl: null,
             inputMode: 'wish', // 'wish' | 'chat'
+            currentTheme: 'christmas', // 'christmas' | 'rapunzel' | 'meadow'
             currentBgm: 'jingle',
+            bgmChangeSeq: 0,
             customBgUrl: null,
             showAiFriends: true,
             isFirebaseReady: false
@@ -536,7 +542,8 @@
                                     targetY: data.targetY ?? 0.82,
                                     bubbleText: data.bubbleText || '',
                                     bubbleExpire: data.bubbleExpire || 0,
-                                    walkPhase: Math.random() * Math.PI * 2
+                                    walkPhase: Math.random() * Math.PI * 2,
+                                    lastSeen: data.updatedAt
                                 };
                             } else {
                                 const p = window.remotePlayers[docSnap.id];
@@ -547,6 +554,7 @@
                                 p.presetFace = data.presetFace || 'happy';
                                 p.presetHat = data.presetHat || 'none';
                                 p.presetOutfitColor = data.presetOutfitColor || '#38bdf8';
+                                p.lastSeen = data.updatedAt;
                                 if (data.customDataUrl && p.customDataUrl !== data.customDataUrl) {
                                     p.customDataUrl = data.customDataUrl;
                                     p.customImg = null;
@@ -560,21 +568,25 @@
                             }
                         }
                     });
-                    if (typeof window.updateOnlineCount === 'function') {
-                        window.updateOnlineCount();
-                    }
-                });
+                    if (typeof window.updateOnlineCount === 'function') window.updateOnlineCount();
+                }, (err) => console.warn("참여자 동기화 대기:", err.message));
 
-                // 2. 방 설정(BGM & 배경 이미지 & 가상친구) 실시간 동기화
+                // 2. 방 설정(테마 & BGM & 배경 이미지 & 가상친구) 실시간 동기화
                 const roomDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'roomConfig', 'main');
                 onSnapshot(roomDocRef, (docSnap) => {
                     if (docSnap.exists()) {
                         const cfg = docSnap.data();
-                        if (cfg.bgm && cfg.bgm !== window.appState.currentBgm) {
+                        if (cfg.theme && cfg.theme !== window.appState.currentTheme) {
+                            window.appState.currentTheme = cfg.theme;
+                            const tSel = document.getElementById('theme-selector');
+                            if (tSel) tSel.value = cfg.theme;
+                        }
+                        if (cfg.bgm && (cfg.bgm !== window.appState.currentBgm || (cfg.bgmSeq && cfg.bgmSeq !== window.appState.bgmChangeSeq))) {
                             window.appState.currentBgm = cfg.bgm;
+                            window.appState.bgmChangeSeq = cfg.bgmSeq || 0;
                             const sel = document.getElementById('bgm-selector');
                             if (sel) sel.value = cfg.bgm;
-                            if (typeof window.applyBgmTrack === 'function') window.applyBgmTrack(cfg.bgm);
+                            if (typeof window.applyBgmTrack === 'function') window.applyBgmTrack(cfg.bgm, true);
                         }
                         if (cfg.customBgUrl !== undefined && cfg.customBgUrl !== window.appState.customBgUrl) {
                             window.appState.customBgUrl = cfg.customBgUrl;
@@ -586,7 +598,7 @@
                             if (typeof window.updateOnlineCount === 'function') window.updateOnlineCount();
                         }
                     }
-                });
+                }, (err) => console.warn("방 설정 동기화 대기:", err.message));
 
                 // 3. 소원 등불 실시간 동기화
                 const wishesCol = collection(db, 'artifacts', appId, 'public', 'data', 'wishes');
@@ -598,12 +610,12 @@
                             if (window.lanterns.some(l => l.id === wishKey)) return;
                             if (!w.createdAt || Date.now() - w.createdAt < 65000) {
                                 if (typeof window.spawnLanternOnCanvas === 'function') {
-                                    window.spawnLanternOnCanvas(wishKey, w.author, w.text, w.startX);
+                                    window.spawnLanternOnCanvas(wishKey, w.author, w.text, w.startX, w.startY, w.driftDir, w.swayAmp, w.swayFreq);
                                 }
                             }
                         }
                     });
-                });
+                }, (err) => console.warn("소원 등불 동기화 대기:", err.message));
 
                 // 4. 실시간 채팅 동기화
                 const chatsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chats');
@@ -619,14 +631,13 @@
                             }
                         }
                     });
-                });
-
+                }, (err) => console.warn("채팅 동기화 대기:", err.message));
             } catch (err) {
                 console.log("오프라인/로컬 체험 모드로 동작합니다:", err.message);
                 window.appState.isFirebaseReady = false;
-                const statusEl = document.getElementById('sync-status-text');
-                if (statusEl) {
-                    statusEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 체험 모드 (AI 친구들과 함께 걸어요)`;
+                const fallbackStatusEl = document.getElementById('sync-status-text');
+                if (fallbackStatusEl) {
+                    fallbackStatusEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 체험 모드 (AI 친구들과 함께 걸어요)`;
                 }
             }
         }
@@ -673,7 +684,7 @@
         };
 
         // 소원 등불 서버 등록
-        window.publishWishToCloud = async function(wishId, author, text, startX) {
+        window.publishWishToCloud = async function(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq) {
             if (!window.appState.isFirebaseReady || !db) return;
             try {
                 const col = collection(db, 'artifacts', appId, 'public', 'data', 'wishes');
@@ -682,6 +693,10 @@
                     author,
                     text,
                     startX,
+                    startY,
+                    driftDir,
+                    swayAmp,
+                    swayFreq,
                     createdAt: Date.now()
                 });
             } catch (e) {
@@ -774,7 +789,9 @@
             presetOutfitColor: '#38bdf8',
             customDataUrl: null,
             inputMode: 'wish',
+            currentTheme: 'christmas',
             currentBgm: 'jingle',
+            bgmChangeSeq: 0,
             customBgUrl: null,
             showAiFriends: true,
             isFirebaseReady: false
@@ -834,19 +851,62 @@
         function updateBgmButtonUI() {
             const btn = document.getElementById('bgm-toggle-btn');
             if (!btn) return;
-            btn.textContent = isBgmPlaying ? '🔊 음악끔' : '🔇 음악';
+            btn.textContent = isBgmPlaying ? '🔊' : '🔇';
         }
 
         function stopBgm() {
-            if (bgmInterval) {
-                clearTimeout(bgmInterval);
-                bgmInterval = null;
-            }
+            clearTimeout(bgmInterval);
+            bgmInterval = null;
             if (uploadedAudioEl) {
                 uploadedAudioEl.pause();
             }
             isBgmPlaying = false;
             updateBgmButtonUI();
+        }
+
+        window.applyBgmTrack = function(trackKey, forcePlay) {
+            window.appState.currentBgm = trackKey;
+            if (trackKey === 'off') {
+                stopBgm();
+                if (forcePlay) showToast('강사님이 배경음악을 정지했습니다.');
+            } else if (isBgmPlaying || forcePlay) {
+                startBgm(trackKey);
+                if (forcePlay && window.appState.role !== 'teacher') {
+                    showToast('강사님이 배경음악을 변경했습니다 🎶');
+                }
+            }
+        };
+
+        function changeTeacherBgm(trackKey) {
+            if (window.appState.role !== 'teacher') return;
+            window.appState.currentBgm = trackKey;
+            window.appState.bgmChangeSeq = Date.now();
+            if (trackKey === 'off') {
+                stopBgm();
+                showToast('모든 참여자의 배경음악을 정지했습니다.');
+            } else {
+                startBgm(trackKey);
+                showToast('모든 참여자에게 새 배경음악이 재생됩니다 🎶');
+            }
+            if (!uploadedTracks[trackKey] && typeof window.syncRoomConfigToCloud === 'function') {
+                window.syncRoomConfigToCloud({ bgm: trackKey, bgmSeq: window.appState.bgmChangeSeq });
+            }
+        }
+
+        function changeTeacherTheme(themeKey) {
+            if (window.appState.role !== 'teacher') return;
+            window.appState.currentTheme = themeKey;
+            window.appState.customBgUrl = null;
+            window.applyCustomBackground(null);
+            if (typeof window.syncRoomConfigToCloud === 'function') {
+                window.syncRoomConfigToCloud({ theme: themeKey, customBgUrl: null });
+            }
+            const names = {
+                christmas: '🎄 크리스마스 밤호수',
+                rapunzel: '🏮 라푼젤 소원 호수',
+                meadow: '🌳 잔디밭 나무 한 그루'
+            };
+            showToast(`배경이 '${names[themeKey] || themeKey}' 테마로 변경되었습니다!`);
         }
 
         function startBgm(trackKey) {
@@ -922,30 +982,7 @@
                 const sel = document.getElementById('bgm-selector');
                 if (sel) sel.value = track;
                 startBgm(track);
-                showToast('크리스마스 캐롤을 재생합니다 🎵');
-            }
-        }
-
-        window.applyBgmTrack = function(trackKey) {
-            window.appState.currentBgm = trackKey;
-            if (trackKey === 'off') {
-                stopBgm();
-            } else if (isBgmPlaying) {
-                startBgm(trackKey);
-            }
-        };
-
-        function changeTeacherBgm(trackKey) {
-            window.appState.currentBgm = trackKey;
-            if (trackKey === 'off') {
-                stopBgm();
-                showToast('배경음악을 정지했습니다.');
-            } else {
-                startBgm(trackKey);
-                showToast('배경음악이 변경되었습니다 🎶');
-            }
-            if (!uploadedTracks[trackKey] && typeof window.syncRoomConfigToCloud === 'function') {
-                window.syncRoomConfigToCloud({ bgm: trackKey });
+                showToast('배경음악을 재생합니다 🎵');
             }
         }
 
@@ -1028,15 +1065,16 @@
             const btn = document.getElementById('toggle-ai-btn');
             if (!btn) return;
             if (window.appState.showAiFriends) {
-                btn.textContent = '🦌 가상친구: ON';
-                btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2.5 py-1 rounded-lg border border-emerald-400/50 transition-all shadow whitespace-nowrap';
+                btn.textContent = '🦌 ON';
+                btn.className = 'bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-2 py-1 rounded-lg border border-emerald-400/50 transition-all shadow whitespace-nowrap';
             } else {
-                btn.textContent = '🦌 가상친구: OFF';
-                btn.className = 'bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold px-2.5 py-1 rounded-lg border border-slate-500 transition-all shadow whitespace-nowrap';
+                btn.textContent = '🦌 OFF';
+                btn.className = 'bg-slate-700 hover:bg-slate-600 text-slate-200 text-xs font-bold px-2 py-1 rounded-lg border border-slate-500 transition-all shadow whitespace-nowrap';
             }
         };
 
         function toggleAiFriends() {
+            if (window.appState.role !== 'teacher') return;
             window.appState.showAiFriends = !window.appState.showAiFriends;
             window.updateAiFriendsButtonUI();
             updateOnlineCount();
@@ -1158,16 +1196,19 @@
             renderOlafPreview();
         }
 
-        // 기본 캐릭터(울라프 / 마크 블록 / 로블록스) 통합 렌더링 함수
+        // 기본 캐릭터(울라프 / 마크 블록 / 로블록스) 통합 렌더링 함수 (귀여운 걷기 뒤뚱 모션 포함)
         function drawPresetCharacterOnCtx(ctx, cx, cy, scale, opts, walkPhase) {
             const model = opts.presetModel || 'olaf';
             const face = opts.presetFace || 'happy';
             const hat = opts.presetHat || 'none';
             const outfit = opts.presetOutfitColor || '#38bdf8';
-            const bob = Math.sin(walkPhase || 0) * 3 * scale;
+            const isMoving = (walkPhase || 0) !== 0;
+            const bob = isMoving ? Math.abs(Math.sin(walkPhase * 2)) * -7 * scale : 0;
+            const tilt = isMoving ? Math.sin(walkPhase) * 0.14 : 0;
 
             ctx.save();
             ctx.translate(cx, cy + bob);
+            ctx.rotate(tilt);
             ctx.scale(scale, scale);
 
             if (model === 'olaf') {
@@ -1191,17 +1232,18 @@
                 drawFaceExpression(ctx, 0, -31, face);
                 drawHatAccessory(ctx, 0, -42, hat);
             } else if (model === 'minecraft') {
-                // 다리
+                // 다리 (걸을 때 번갈아 움직임)
+                const legSwing = isMoving ? Math.sin(walkPhase * 2) * 5 : 0;
                 ctx.fillStyle = '#1e3a8a';
-                ctx.fillRect(-13, 16, 11, 22);
-                ctx.fillRect(2, 16, 11, 22);
+                ctx.fillRect(-13, 16 + legSwing * 0.4, 11, 22 - legSwing * 0.4);
+                ctx.fillRect(2, 16 - legSwing * 0.4, 11, 22 + legSwing * 0.4);
                 // 몸통
                 ctx.fillStyle = outfit;
                 ctx.fillRect(-14, -10, 28, 26);
                 // 팔
                 ctx.fillStyle = '#fed7aa';
-                ctx.fillRect(-22, -10, 8, 22);
-                ctx.fillRect(14, -10, 8, 22);
+                ctx.fillRect(-22, -10 - legSwing * 0.5, 8, 22);
+                ctx.fillRect(14, -10 + legSwing * 0.5, 8, 22);
                 // 사각 머리
                 ctx.fillStyle = '#fed7aa';
                 ctx.fillRect(-14, -38, 28, 28);
@@ -1211,14 +1253,18 @@
                 drawFaceExpression(ctx, 0, -24, face);
                 drawHatAccessory(ctx, 0, -39, hat);
             } else {
-                // 로블록스 스타일
+                // 로블록스 스타일 (걸을 때 다리/팔 귀여운 스윙)
+                const legSwing = isMoving ? Math.sin(walkPhase * 2) * 5 : 0;
                 ctx.fillStyle = '#334155';
-                ctx.fillRect(-14, 16, 12, 22);
-                ctx.fillRect(2, 16, 12, 22);
+                ctx.fillRect(-14, 16 + legSwing * 0.4, 12, 22 - legSwing * 0.4);
+                ctx.fillRect(2, 16 - legSwing * 0.4, 12, 22 + legSwing * 0.4);
                 ctx.fillStyle = outfit;
                 ctx.beginPath(); ctx.roundRect(-16, -12, 32, 28, 4); ctx.fill();
                 ctx.fillStyle = '#fde047';
-                ctx.beginPath(); ctx.roundRect(-24, -11, 7, 24, 3); ctx.roundRect(17, -11, 7, 24, 3); ctx.fill();
+                ctx.beginPath();
+                ctx.roundRect(-24, -11 - legSwing * 0.5, 7, 24, 3);
+                ctx.roundRect(17, -11 + legSwing * 0.5, 7, 24, 3);
+                ctx.fill();
                 ctx.beginPath(); ctx.roundRect(-14, -39, 28, 25, 7); ctx.fill();
                 drawFaceExpression(ctx, 0, -27, face);
                 drawHatAccessory(ctx, 0, -40, hat);
@@ -1541,22 +1587,24 @@
             document.getElementById('step-login').classList.add('hidden');
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-world').classList.remove('hidden');
-            checkOrientationAndTryLock();
-
-            // 세션 캐시 저장 및 모바일 뒤로가기 이탈 방어 히스토리 등록
-            saveSessionCache();
             try {
                 history.pushState({ step: 'world' }, '', window.location.href);
             } catch (e) {}
-
-            // 강사 모드일 때 강사 제어판 자동 표시
+            checkOrientationAndTryLock();
+            // 강사 모드일 때만 상단 설정 버튼(🎅) 및 강사 제어판 표시 (학생은 설정 불가)
+            const teacherSettingsBtn = document.getElementById('teacher-settings-btn');
             const teacherPanel = document.getElementById('teacher-bgm-panel');
-            if (teacherPanel) {
-                if (window.appState.role === 'teacher') {
-                    teacherPanel.classList.remove('hidden');
-                } else {
-                    teacherPanel.classList.add('hidden');
-                }
+            if (window.appState.role === 'teacher') {
+                if (teacherSettingsBtn) teacherSettingsBtn.classList.remove('hidden');
+                if (teacherPanel) teacherPanel.classList.remove('hidden');
+            } else {
+                if (teacherSettingsBtn) teacherSettingsBtn.classList.add('hidden');
+                if (teacherPanel) teacherPanel.classList.add('hidden');
+            }
+
+            // 입장 시 현재 지정된 배경음악 자동 시작 시도 (사용자 터치 직후이므로 브라우저 정책 통과)
+            if (window.appState.currentBgm && window.appState.currentBgm !== 'off' && !isBgmPlaying) {
+                startBgm(window.appState.currentBgm);
             }
 
             initWorldCanvas();
@@ -1573,6 +1621,7 @@
         }
 
         function toggleTeacherPanelQuick() {
+            if (window.appState.role !== 'teacher') return;
             const panel = document.getElementById('teacher-bgm-panel');
             if (!panel) return;
             panel.classList.toggle('hidden');
@@ -1625,18 +1674,148 @@
                 }
             });
             const remoteCount = Object.keys(window.remotePlayers).length;
-            const aiCount = (remoteCount === 0 && window.appState.showAiFriends) ? aiFriends.length : 0;
+            // 강사 설정(showAiFriends)에 의해서만 가상 친구 표시 여부가 결정됨 (2명 이상이어도 사라지지 않음)
+            const aiCount = window.appState.showAiFriends ? aiFriends.length : 0;
             const total = 1 + remoteCount + aiCount;
             const el = document.getElementById('online-count');
-            if (el) el.textContent = `참여자 ${total}명`;
+            if (el) el.textContent = `👥 ${total}`;
         }
 
         function drawNightLakeAndTree(ctx, W, H, t) {
             if (customBgImageObj) {
                 ctx.drawImage(customBgImageObj, 0, 0, W, H);
-                ctx.fillStyle = 'rgba(7, 11, 22, 0.28)';
+                ctx.fillStyle = 'rgba(7, 11, 22, 0.25)';
                 ctx.fillRect(0, 0, W, H);
+            } else if (window.appState.currentTheme === 'rapunzel') {
+                // ==========================================
+                // 테마 2: 라푼젤 소원 호수 배경
+                // ==========================================
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.65);
+                skyGrad.addColorStop(0, '#120826');
+                skyGrad.addColorStop(0.55, '#3b155e');
+                skyGrad.addColorStop(1, '#9d4edd');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, W, H * 0.65);
+
+                // 멀리 보이는 왕국 성 실루엣
+                ctx.fillStyle = '#190b33';
+                const cx = W * 0.5;
+                const base = H * 0.56;
+                ctx.fillRect(cx - 55, base - 45, 110, 45);
+                ctx.fillRect(cx - 16, base - 95, 32, 95);
+                ctx.beginPath(); ctx.moveTo(cx - 20, base - 95); ctx.lineTo(cx, base - 125); ctx.lineTo(cx + 20, base - 95); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(cx - 58, base - 45); ctx.lineTo(cx - 42, base - 72); ctx.lineTo(cx - 26, base - 45); ctx.fill();
+                ctx.beginPath(); ctx.moveTo(cx + 26, base - 45); ctx.lineTo(cx + 42, base - 72); ctx.lineTo(cx + 58, base - 45); ctx.fill();
+
+                // 원경에 미리 떠 있는 수많은 황금 등불들
+                for (let i = 0; i < 24; i++) {
+                    const lx = ((i * 73 + Math.sin(t * 0.0005 + i) * 18) % Math.max(1, W));
+                    const ly = H * (0.12 + ((i * 37) % 38) / 100) + Math.sin(t * 0.0015 + i) * 5;
+                    ctx.fillStyle = 'rgba(253, 224, 71, 0.25)';
+                    ctx.beginPath(); ctx.arc(lx, ly, 9, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#fef08a';
+                    ctx.fillRect(lx - 3, ly - 4, 6, 8);
+                }
+
+                // 보랏빛 잔잔한 호수
+                const lakeGrad = ctx.createLinearGradient(0, H * 0.56, 0, H * 0.72);
+                lakeGrad.addColorStop(0, '#240b4c');
+                lakeGrad.addColorStop(1, '#4c1d95');
+                ctx.fillStyle = lakeGrad;
+                ctx.fillRect(0, H * 0.56, W, H * 0.16);
+
+                // 호수 위 황금 등불 물결 반사
+                for (let i = 0; i < 16; i++) {
+                    const rx = ((i * 89) % Math.max(1, W));
+                    const ry = H * (0.58 + (i % 5) * 0.025);
+                    ctx.fillStyle = 'rgba(253, 224, 71, 0.28)';
+                    ctx.beginPath();
+                    ctx.ellipse(rx + Math.sin(t * 0.003 + i) * 6, ry, 14, 2.5, 0, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
+                // 호숫가 나무 데크/산책로
+                const deckGrad = ctx.createLinearGradient(0, H * 0.68, 0, H);
+                deckGrad.addColorStop(0, '#451a03');
+                deckGrad.addColorStop(0.5, '#78350f');
+                deckGrad.addColorStop(1, '#290f02');
+                ctx.fillStyle = deckGrad;
+                ctx.fillRect(0, H * 0.68, W, H * 0.32);
+
+            } else if (window.appState.currentTheme === 'meadow') {
+                // ==========================================
+                // 테마 3: 잔디밭 나무 한 그루 배경
+                // ==========================================
+                const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.68);
+                skyGrad.addColorStop(0, '#0c2d48');
+                skyGrad.addColorStop(0.55, '#145da0');
+                skyGrad.addColorStop(1, '#7dd3fc');
+                ctx.fillStyle = skyGrad;
+                ctx.fillRect(0, 0, W, H * 0.68);
+
+                // 부드러운 밤 구름 & 초승달
+                ctx.fillStyle = '#fef9c3';
+                ctx.beginPath();
+                ctx.arc(W * 0.18, H * 0.18, Math.min(W, H) * 0.04, 0, Math.PI * 2);
+                ctx.fill();
+
+                // 완만한 초원 언덕
+                const hillGrad = ctx.createLinearGradient(0, H * 0.62, 0, H);
+                hillGrad.addColorStop(0, '#166534');
+                hillGrad.addColorStop(0.4, '#15803d');
+                hillGrad.addColorStop(1, '#052e16');
+                ctx.fillStyle = hillGrad;
+                ctx.beginPath();
+                ctx.moveTo(0, H * 0.68);
+                ctx.quadraticCurveTo(W * 0.5, H * 0.58, W, H * 0.68);
+                ctx.lineTo(W, H);
+                ctx.lineTo(0, H);
+                ctx.closePath();
+                ctx.fill();
+
+                // 중앙의 크고 포근한 나무 한 그루
+                const tx = W * 0.5;
+                const ty = H * 0.66;
+                const treeH = Math.min(H * 0.44, 300);
+                // 나무 기둥
+                ctx.fillStyle = '#5c2d16';
+                ctx.beginPath();
+                ctx.moveTo(tx - 18, ty);
+                ctx.lineTo(tx - 10, ty - treeH * 0.45);
+                ctx.lineTo(tx + 10, ty - treeH * 0.45);
+                ctx.lineTo(tx + 18, ty);
+                ctx.closePath();
+                ctx.fill();
+
+                // 풍성한 둥근 나뭇잎 수관
+                const foliage = [
+                    { dx: 0, dy: -treeH * 0.62, r: treeH * 0.30, col: '#15803d' },
+                    { dx: -treeH * 0.22, dy: -treeH * 0.52, r: treeH * 0.23, col: '#166534' },
+                    { dx: treeH * 0.22, dy: -treeH * 0.52, r: treeH * 0.23, col: '#166534' },
+                    { dx: 0, dy: -treeH * 0.72, r: treeH * 0.22, col: '#22c55e' }
+                ];
+                foliage.forEach(f => {
+                    ctx.fillStyle = f.col;
+                    ctx.beginPath();
+                    ctx.arc(tx + f.dx, ty + f.dy, f.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+
+                // 반짝이는 반딧불이 불빛
+                for (let i = 0; i < 18; i++) {
+                    const fx = W * (0.15 + ((i * 43) % 70) / 100) + Math.sin(t * 0.002 + i) * 16;
+                    const fy = H * (0.45 + ((i * 29) % 42) / 100) + Math.cos(t * 0.0018 + i) * 10;
+                    const glow = 0.35 + 0.65 * Math.sin(t * 0.004 + i * 1.7);
+                    ctx.fillStyle = `rgba(190, 242, 100, ${glow})`;
+                    ctx.beginPath();
+                    ctx.arc(fx, fy, 3.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+
             } else {
+                // ==========================================
+                // 테마 1 (기본): 크리스마스 밤호수 & 트리
+                // ==========================================
                 const skyGrad = ctx.createLinearGradient(0, 0, 0, H * 0.68);
                 skyGrad.addColorStop(0, '#050814');
                 skyGrad.addColorStop(0.55, '#0f1b3d');
@@ -1670,91 +1849,88 @@
                 groundGrad.addColorStop(1, '#94a3b8');
                 ctx.fillStyle = groundGrad;
                 ctx.fillRect(0, H * 0.68, W, H * 0.32);
-            }
 
-            // 중앙 대형 크리스마스 트리
-            const tx = W * 0.5;
-            const ty = H * 0.68;
-            const treeH = Math.min(H * 0.42, 310);
-            const treeW = treeH * 0.68;
+                // 중앙 대형 크리스마스 트리
+                const tx = W * 0.5;
+                const ty = H * 0.68;
+                const treeH = Math.min(H * 0.42, 310);
+                const treeW = treeH * 0.68;
 
-            ctx.fillStyle = '#451a03';
-            ctx.fillRect(tx - treeW * 0.08, ty - treeH * 0.12, treeW * 0.16, treeH * 0.14);
+                ctx.fillStyle = '#451a03';
+                ctx.fillRect(tx - treeW * 0.08, ty - treeH * 0.12, treeW * 0.16, treeH * 0.14);
 
-            const tiers = [
-                { yOff: 0.12, h: 0.42, w: 1.0, col: '#065f46' },
-                { yOff: 0.36, h: 0.38, w: 0.78, col: '#047857' },
-                { yOff: 0.58, h: 0.36, w: 0.54, col: '#059669' }
-            ];
-            tiers.forEach(tr => {
-                ctx.fillStyle = tr.col;
+                const tiers = [
+                    { yOff: 0.12, h: 0.42, w: 1.0, col: '#065f46' },
+                    { yOff: 0.36, h: 0.38, w: 0.78, col: '#047857' },
+                    { yOff: 0.58, h: 0.36, w: 0.54, col: '#059669' }
+                ];
+                tiers.forEach(tr => {
+                    ctx.fillStyle = tr.col;
+                    ctx.beginPath();
+                    ctx.moveTo(tx, ty - treeH * (tr.yOff + tr.h));
+                    ctx.lineTo(tx - treeW * 0.5 * tr.w, ty - treeH * tr.yOff);
+                    ctx.lineTo(tx + treeW * 0.5 * tr.w, ty - treeH * tr.yOff);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                // 트리 꼭대기 별
+                const starPulse = 1 + Math.sin(t * 0.005) * 0.12;
+                ctx.save();
+                ctx.translate(tx, ty - treeH * 0.96);
+                ctx.scale(starPulse, starPulse);
+                ctx.fillStyle = '#facc15';
                 ctx.beginPath();
-                ctx.moveTo(tx, ty - treeH * (tr.yOff + tr.h));
-                ctx.lineTo(tx - treeW * 0.5 * tr.w, ty - treeH * tr.yOff);
-                ctx.lineTo(tx + treeW * 0.5 * tr.w, ty - treeH * tr.yOff);
+                for (let i = 0; i < 10; i++) {
+                    const rad = i % 2 === 0 ? 15 : 6;
+                    const ang = (i * Math.PI) / 5 - Math.PI / 2;
+                    ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
+                }
                 ctx.closePath();
                 ctx.fill();
-            });
+                ctx.restore();
 
-            // 트리 꼭대기 별
-            const starPulse = 1 + Math.sin(t * 0.005) * 0.12;
-            ctx.save();
-            ctx.translate(tx, ty - treeH * 0.96);
-            ctx.scale(starPulse, starPulse);
-            ctx.fillStyle = '#facc15';
-            ctx.beginPath();
-            for (let i = 0; i < 10; i++) {
-                const rad = i % 2 === 0 ? 15 : 6;
-                const ang = (i * Math.PI) / 5 - Math.PI / 2;
-                ctx.lineTo(Math.cos(ang) * rad, Math.sin(ang) * rad);
-            }
-            ctx.closePath();
-            ctx.fill();
-            ctx.restore();
-
-            // 반짝이는 트리 전구 오너먼트
-            const bulbColors = ['#facc15', '#f87171', '#38bdf8', '#fb923c', '#a78bfa'];
-            for (let i = 0; i < 14; i++) {
-                const ratio = (i + 1) / 15;
-                const by = ty - treeH * (0.18 + ratio * 0.68);
-                const spread = treeW * 0.42 * (1 - ratio * 0.85);
-                const bx = tx + Math.sin(i * 2.4) * spread;
-                const blink = 0.55 + 0.45 * Math.sin(t * 0.004 + i);
-                ctx.globalAlpha = blink;
-                ctx.fillStyle = bulbColors[i % bulbColors.length];
-                ctx.beginPath();
-                ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
-                ctx.fill();
-            }
-            ctx.globalAlpha = 1;
-
-            // 바닥 터치 목표 링 표시
-            if (clickRipple) {
-                const age = t - clickRipple.born;
-                if (age < 900) {
-                    const p = age / 900;
-                    ctx.strokeStyle = `rgba(250, 204, 21, ${1 - p})`;
-                    ctx.lineWidth = 2.5;
+                // 반짝이는 트리 전구 오너먼트
+                const bulbColors = ['#facc15', '#f87171', '#38bdf8', '#fb923c', '#a78bfa'];
+                for (let i = 0; i < 14; i++) {
+                    const ratio = (i + 1) / 15;
+                    const by = ty - treeH * (0.18 + ratio * 0.68);
+                    const spread = treeW * 0.42 * (1 - ratio * 0.85);
+                    const bx = tx + Math.sin(i * 2.4) * spread;
+                    const blink = 0.55 + 0.45 * Math.sin(t * 0.004 + i);
+                    ctx.globalAlpha = blink;
+                    ctx.fillStyle = bulbColors[i % bulbColors.length];
                     ctx.beginPath();
-                    ctx.ellipse(clickRipple.x * W, clickRipple.y * H + 26, 10 + p * 26, 4 + p * 10, 0, 0, Math.PI * 2);
-                    ctx.stroke();
-                } else {
-                    clickRipple = null;
+                    ctx.arc(bx, by, 4.2, 0, Math.PI * 2);
+                    ctx.fill();
                 }
+                ctx.globalAlpha = 1;
             }
         }
 
-        // 소원 풍등 추가 및 1분간 하늘 유영 애니메이션
-        window.spawnLanternOnCanvas = function(id, author, text, startX) {
+        // 소원 풍등 추가 (캐릭터 머리 위에서 시작해 무작위 궤적으로 1분간 하늘 유영)
+        window.spawnLanternOnCanvas = function(id, author, text, startX, startY, driftDir, swayAmp, swayFreq) {
+            const originX = typeof startX === 'number' ? startX : (myPlayer ? myPlayer.x : (0.25 + Math.random() * 0.5));
+            const originY = typeof startY === 'number' ? startY : (myPlayer ? Math.max(0.55, myPlayer.y - 0.08) : 0.72);
+            // 화면 가장자리에서는 중앙 쪽으로 살짝 기울어지도록 무작위 진행 방향 계산
+            const edgeBias = (0.5 - originX) * 0.16;
+            const randomDrift = typeof driftDir === 'number' ? driftDir : (edgeBias + (Math.random() - 0.5) * 0.36);
+            const randomAmp = typeof swayAmp === 'number' ? swayAmp : (18 + Math.random() * 28);
+            const randomFreq = typeof swayFreq === 'number' ? swayFreq : (0.0008 + Math.random() * 0.0009);
+
             window.lanterns.push({
                 id,
                 author: author || '친구',
                 text: text || '메리 크리스마스!',
-                x: typeof startX === 'number' ? startX : (0.2 + Math.random() * 0.6),
-                y: 0.72,
+                x: originX,
+                y: originY,
+                driftDir: randomDrift,
+                swayAmp: randomAmp,
+                swayFreq: randomFreq,
                 swaySeed: Math.random() * Math.PI * 2,
                 bornAt: Date.now()
             });
+            return { originX, originY, randomDrift, randomAmp, randomFreq };
         };
 
         function updateAndDrawLanterns(ctx, W, H, t) {
@@ -1763,8 +1939,12 @@
 
             window.lanterns.forEach(l => {
                 const progress = (now - l.bornAt) / 60000;
-                const curY = (0.72 - progress * 0.64) * H;
-                const curX = l.x * W + Math.sin(t * 0.0012 + l.swaySeed) * 24;
+                const startY = typeof l.y === 'number' ? l.y : 0.72;
+                const travelY = Math.max(0.45, startY - 0.06);
+                const curY = (startY - progress * travelY) * H;
+                const windCurve = Math.sin(progress * Math.PI) * (l.driftDir || 0) * W;
+                const gentleWave = Math.sin(t * (l.swayFreq || 0.0012) + l.swaySeed) * (l.swayAmp || 24) * (0.4 + progress * 0.8);
+                const curX = Math.max(45, Math.min(W - 45, l.x * W + windCurve + gentleWave));
                 const alpha = progress > 0.88 ? Math.max(0, (1 - progress) / 0.12) : 1;
 
                 ctx.save();
@@ -1789,17 +1969,17 @@
                 ctx.roundRect(curX - 9, curY - 12, 18, 22, 5);
                 ctx.fill();
 
-                // 소원 문구 배너
-                const label = `${l.author}: ${l.text}`;
+                // 소원 문구 배너 (등불 아래에 소원만 깔끔하게 표시)
+                const label = `${l.text}`;
                 ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
                 const tw = ctx.measureText(label).width + 18;
                 ctx.fillStyle = 'rgba(15, 23, 42, 0.82)';
                 ctx.beginPath();
-                ctx.roundRect(curX - tw / 2, curY - 42, tw, 22, 11);
+                ctx.roundRect(curX - tw / 2, curY + 20, tw, 22, 11);
                 ctx.fill();
                 ctx.fillStyle = '#fef08a';
                 ctx.textAlign = 'center';
-                ctx.fillText(label, curX, curY - 26);
+                ctx.fillText(label, curX, curY + 35);
 
                 ctx.restore();
             });
@@ -1807,7 +1987,8 @@
 
         function updateAndDrawCharacters(ctx, W, H, t) {
             const remoteList = Object.values(window.remotePlayers);
-            const activeAi = (remoteList.length === 0 && window.appState.showAiFriends) ? aiFriends : [];
+            // 가상 친구는 강사 설정(showAiFriends)에 따라 표시 (2명 이상 접속해도 강사가 끄기 전까지 유지)
+            const activeAi = window.appState.showAiFriends ? aiFriends : [];
 
             // AI 친구 자연스러운 산책 이동
             activeAi.forEach(ai => {
@@ -1831,10 +2012,10 @@
                 const dy = p.targetY - p.y;
                 const dist = Math.hypot(dx, dy);
                 if (dist > 0.002) {
-                    const step = Math.min(dist, 0.0032);
+                    const step = Math.min(dist, 0.0021);
                     p.x += (dx / dist) * step;
                     p.y += (dy / dist) * step;
-                    p.walkPhase = (p.walkPhase || 0) + 0.25;
+                    p.walkPhase = (p.walkPhase || 0) + 0.24;
                 } else {
                     p.walkPhase = 0;
                 }
@@ -1842,13 +2023,14 @@
                 const px = p.x * W;
                 const py = p.y * H;
 
-                // 바닥 그림자
-                ctx.fillStyle = 'rgba(15, 23, 42, 0.26)';
+                // 바닥 그림자 (점프 높이에 맞춰 살짝 작아짐)
+                const jumpScale = p.walkPhase !== 0 ? (1 - Math.abs(Math.sin(p.walkPhase * 2)) * 0.18) : 1;
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
                 ctx.beginPath();
-                ctx.ellipse(px, py + 28, 22, 7, 0, 0, Math.PI * 2);
+                ctx.ellipse(px, py + 28, 22 * jumpScale, 7 * jumpScale, 0, 0, Math.PI * 2);
                 ctx.fill();
 
-                // 캐릭터 렌더링
+                // 캐릭터 렌더링 (직접 그린 캐릭터도 귀여운 바운스 & 뒤뚱 기울기 적용)
                 if (p.charType === 'custom' && p.customDataUrl) {
                     let imgObj = (p === myPlayer) ? myCustomImgCache : p.customImg;
                     if (!imgObj) {
@@ -1858,8 +2040,14 @@
                         else p.customImg = imgObj;
                     }
                     if (imgObj.complete && imgObj.naturalWidth > 0) {
-                        const bob = Math.sin(p.walkPhase || 0) * 3;
-                        ctx.drawImage(imgObj, px - 32, py - 38 + bob, 64, 60);
+                        const isMoving = (p.walkPhase || 0) !== 0;
+                        const bob = isMoving ? Math.abs(Math.sin(p.walkPhase * 2)) * -7 : 0;
+                        const tilt = isMoving ? Math.sin(p.walkPhase) * 0.14 : 0;
+                        ctx.save();
+                        ctx.translate(px, py + bob);
+                        ctx.rotate(tilt);
+                        ctx.drawImage(imgObj, -32, -38, 64, 60);
+                        ctx.restore();
                     } else {
                         drawPresetCharacterOnCtx(ctx, px, py, 0.85, p, p.walkPhase);
                     }
@@ -1869,31 +2057,33 @@
 
                 // 이름표
                 const tag = (p.role === 'teacher' ? '🎅 ' : '') + p.name;
-                ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
-                const nw = ctx.measureText(tag).width + 16;
+                ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+                const nw = ctx.measureText(tag).width + 14;
                 ctx.fillStyle = p === myPlayer ? 'rgba(251, 191, 36, 0.92)' : 'rgba(15, 23, 42, 0.82)';
                 ctx.beginPath();
-                ctx.roundRect(px - nw / 2, py + 34, nw, 21, 10);
+                ctx.roundRect(px - nw / 2, py + 34, nw, 20, 10);
                 ctx.fill();
                 ctx.fillStyle = p === myPlayer ? '#0f172a' : '#f8fafc';
                 ctx.textAlign = 'center';
-                ctx.fillText(tag, px, py + 49);
+                ctx.fillText(tag, px, py + 48);
 
                 // 캐릭터 머리 위 말풍선 (채팅 시)
                 if (p.bubbleText && p.bubbleExpire > Date.now()) {
-                    ctx.font = 'bold 13px "Noto Sans KR", sans-serif';
-                    const bw = ctx.measureText(p.bubbleText).width + 18;
+                    ctx.font = 'bold 12px "Noto Sans KR", sans-serif';
+                    const bw = ctx.measureText(p.bubbleText).width + 16;
                     ctx.fillStyle = '#ffffff';
                     ctx.beginPath();
-                    ctx.roundRect(px - bw / 2, py - 74, bw, 24, 12);
+                    ctx.roundRect(px - bw / 2, py - 74, bw, 23, 11);
                     ctx.fill();
                     ctx.fillStyle = '#0f172a';
-                    ctx.fillText(p.bubbleText, px, py - 57);
+                    ctx.fillText(p.bubbleText, px, py - 58);
                 }
             });
         }
 
         function drawSnowfall(ctx, W, H, t) {
+            // 잔디밭 나무 테마에서는 눈 대신 맑은 밤하늘 유지
+            if (!customBgImageObj && window.appState.currentTheme !== 'christmas') return;
             ctx.save();
             ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
             snowflakes.forEach(f => {
@@ -2004,11 +2194,22 @@
             if (window.appState.inputMode === 'wish') {
                 const wishId = 'w_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
                 const startX = myPlayer ? myPlayer.x : 0.5;
-                window.spawnLanternOnCanvas(wishId, author, text, startX);
-                if (typeof window.publishWishToCloud === 'function') {
-                    window.publishWishToCloud(wishId, author, text, startX);
+                // 캐릭터 머리 위 좌표에서 출발
+                const startY = myPlayer ? Math.max(0.55, myPlayer.y - 0.08) : 0.72;
+                const spawned = window.spawnLanternOnCanvas(wishId, author, text, startX, startY);
+                if (typeof window.publishWishToCloud === 'function' && spawned) {
+                    window.publishWishToCloud(
+                        wishId,
+                        author,
+                        text,
+                        spawned.originX,
+                        spawned.originY,
+                        spawned.randomDrift,
+                        spawned.randomAmp,
+                        spawned.randomFreq
+                    );
                 }
-                showToast('소원 등불이 밤하늘로 떠올랐습니다! 🏮');
+                showToast('소원 등불이 내 캐릭터 머리 위에서 밤하늘로 떠올랐습니다! 🏮');
             } else {
                 const chatId = 'c_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
                 window.chatMessages.push({ id: chatId, author, role: window.appState.role, text });
@@ -2072,12 +2273,12 @@
             if (!drawer || !btn) return;
             isChatRight = !isChatRight;
             if (isChatRight) {
-                drawer.classList.remove('left-2.5');
-                drawer.classList.add('right-2.5');
+                drawer.classList.remove('left-2', 'left-2.5');
+                drawer.classList.add('right-2');
                 btn.textContent = '좌측';
             } else {
-                drawer.classList.remove('right-2.5');
-                drawer.classList.add('left-2.5');
+                drawer.classList.remove('right-2', 'right-2.5');
+                drawer.classList.add('left-2');
                 btn.textContent = '우측';
             }
         }
