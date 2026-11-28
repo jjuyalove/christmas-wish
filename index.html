@@ -1436,12 +1436,31 @@
             ctx.restore();
         }
 
-        function drawPresetCharacterOnContext(ctx, preset, cx, bottomY, scale, walkPhase) {
+        function drawPresetCharacterOnContext(ctx, preset, cx, bottomY, scale, walkPhase, anim) {
             const p = preset || { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' };
-            const bob = Math.abs(Math.sin(walkPhase || 0)) * 4 * scale;
-            const swing = Math.sin(walkPhase || 0) * 4 * scale;
+            const a = anim || {};
+            const phase = walkPhase || 0;
+            const move = a.moveAmount != null ? a.moveAmount : (phase > 0.0001 ? 1 : 0);
+            const t = a.time || 0;
+            const seed = a.seed || 0;
+
+            // 걷기: 통통 튀는 hop + 좌우로 살랑이는 tilt + 발 디딜 때 오므렸다 펴지는 squash & stretch
+            const hop = Math.abs(Math.sin(phase)) * 8 * scale * move;
+            const tilt = Math.sin(phase) * 0.085 * move;
+            const stepSquash = Math.sin(phase * 2) * move;
+            const stretchY = 1 + stepSquash * 0.045;
+            const squashX = 1 - stepSquash * 0.05;
+            // 가만히 있을 때: 숨 쉬듯 아주 미세하게 들썩이는 idle 모션
+            const breath = Math.sin(t * 2.0 + seed) * (1 - move);
+            const idleBob = breath * 1.4 * scale;
+            const breathY = 1 + breath * 0.016;
+            const breathX = 1 - breath * 0.01;
+
+            const swing = Math.sin(phase) * 5 * scale * move;
             ctx.save();
-            ctx.translate(cx, bottomY - bob);
+            ctx.translate(cx, bottomY - hop - idleBob);
+            ctx.rotate(tilt);
+            ctx.scale(squashX * breathX, stretchY * breathY);
 
             if (p.model === 'olaf') {
                 ctx.fillStyle = '#ffffff';
@@ -2166,7 +2185,8 @@
                 customImg: myPlayer.customImg,
                 x: myPlayer.x,
                 y: myPlayer.y,
-                walkPhase: myPlayer.walkPhase
+                walkPhase: myPlayer.walkPhase,
+                walkBlend: myPlayer.walkBlend
             });
 
             if (window.appState.showAiFriends) {
@@ -2178,7 +2198,8 @@
                         preset: ai.preset,
                         x: ai.x,
                         y: ai.y,
-                        walkPhase: ai.walkPhase
+                        walkPhase: ai.walkPhase,
+                        walkBlend: ai.walkBlend
                     });
                 });
             }
@@ -2197,7 +2218,8 @@
                     customImg: rp.customImg,
                     x: rp.x,
                     y: rp.y,
-                    walkPhase: rp.walkPhase
+                    walkPhase: rp.walkPhase,
+                    walkBlend: rp.walkBlend
                 });
             });
 
@@ -2222,28 +2244,56 @@
                 ctx.fill();
                 ctx.restore();
 
+                const moveAmt = p.walkBlend != null ? p.walkBlend : ((p.walkPhase || 0) > 0.0001 ? 1 : 0);
+                const idleTime = now * 0.001;
+                const idleSeed = (p.x * 37.0) % 6.283;
+
                 if (p.customMode === 'draw' && p.customImg && p.customImg.complete) {
-                    const bob = Math.abs(Math.sin(p.walkPhase || 0)) * 4 * baseCharScale;
+                    // 직접 그린 캐릭터도 걷기 hop · 살랑 tilt · squash & stretch 로 귀엽게
+                    const cPhase = p.walkPhase || 0;
+                    const cHop = Math.abs(Math.sin(cPhase)) * 7 * baseCharScale * moveAmt;
+                    const cTilt = Math.sin(cPhase) * 0.085 * moveAmt;
+                    const cStep = Math.sin(cPhase * 2) * moveAmt;
+                    const cBreath = Math.sin(idleTime * 2.0 + idleSeed) * (1 - moveAmt);
                     const dw = 72 * baseCharScale;
                     const dh = 66 * baseCharScale;
-                    ctx.drawImage(p.customImg, px - dw / 2, py - dh - bob, dw, dh);
+                    ctx.save();
+                    ctx.translate(px, py - cHop - cBreath * 1.2 * baseCharScale);
+                    ctx.rotate(cTilt);
+                    ctx.scale((1 - cStep * 0.05) * (1 - cBreath * 0.01), (1 + cStep * 0.045) * (1 + cBreath * 0.016));
+                    ctx.drawImage(p.customImg, -dw / 2, -dh, dw, dh);
+                    ctx.restore();
                 } else {
-                    drawPresetCharacterOnContext(ctx, p.preset, px, py, baseCharScale, p.walkPhase);
+                    drawPresetCharacterOnContext(ctx, p.preset, px, py, baseCharScale, p.walkPhase, {
+                        moveAmount: moveAmt,
+                        time: idleTime,
+                        seed: idleSeed
+                    });
                 }
 
-                // 닉네임 라벨
-                const labelY = py - 88 * baseCharScale;
+                // 닉네임 라벨: 캐릭터 발·그림자 아래쪽에 배치해 머리·얼굴·모자를 가리지 않게 한다
                 ctx.save();
                 ctx.font = `bold ${isMobile ? 11 : 12}px "Noto Sans KR", sans-serif`;
                 const tw = ctx.measureText(p.name).width + 14;
+                const tagH = isMobile ? 16 : 18;
+                const shadowBottom = py + 2 + 6 * baseCharScale;
+                let tagCenterY = shadowBottom + 3 + tagH / 2;
+                // 화면 아래로 넘치면 잘리지 않도록 살짝 위로 올린다
+                if (tagCenterY + tagH / 2 > H - 4) tagCenterY = H - 4 - tagH / 2;
+                const tagCenterX = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, px));
                 ctx.fillStyle = p.isMe ? '#facc15' : 'rgba(5, 8, 17, 0.85)';
+                if (p.isMe) {
+                    ctx.shadowColor = 'rgba(250, 204, 21, 0.55)';
+                    ctx.shadowBlur = 8;
+                }
                 ctx.beginPath();
-                ctx.roundRect(px - tw / 2, labelY - 10, tw, 18, 9);
+                ctx.roundRect(tagCenterX - tw / 2, tagCenterY - tagH / 2, tw, tagH, tagH / 2);
                 ctx.fill();
+                ctx.shadowBlur = 0;
                 ctx.fillStyle = p.isMe ? '#0f172a' : '#ffffff';
                 ctx.textAlign = 'center';
                 ctx.textBaseline = 'middle';
-                ctx.fillText(p.name, px, labelY - 1);
+                ctx.fillText(p.name, tagCenterX, tagCenterY + 0.5);
                 ctx.restore();
             });
 
@@ -2880,8 +2930,15 @@
                 entity.x += (dx / dist) * step;
                 entity.y += (dy / dist) * step;
                 entity.walkPhase = (entity.walkPhase || 0) + dt * 11;
+                // 걷기 모션 세기를 부드럽게 올려 출발할 때 튀지 않게
+                entity.walkBlend = Math.min(1, (entity.walkBlend || 0) + dt * 8);
             } else {
-                entity.walkPhase = 0;
+                // 멈출 때도 모션이 서서히 잦아들도록 blend를 내린다
+                entity.walkBlend = Math.max(0, (entity.walkBlend || 0) - dt * 7);
+                if (entity.walkBlend <= 0.001) {
+                    entity.walkBlend = 0;
+                    entity.walkPhase = 0;
+                }
             }
 
             if (entity.meshGroup) {
@@ -2897,15 +2954,20 @@
                 }
 
                 const phase = entity.walkPhase || 0;
+                const blend = entity.walkBlend != null ? entity.walkBlend : (phase > 0.0001 ? 1 : 0);
+                const idleBreath = Math.sin(performance.now() * 0.002 + (entity.x + entity.y) * 12) * (1 - blend);
                 const body = entity.meshGroup.userData.bodyContainer;
-                if (body) body.position.y = Math.abs(Math.sin(phase)) * 0.14;
+                if (body) {
+                    body.position.y = Math.abs(Math.sin(phase)) * 0.14 * blend + idleBreath * 0.05;
+                    body.rotation.z = Math.sin(phase) * 0.07 * blend;
+                }
                 if (entity.meshGroup.userData.leftLeg) {
-                    entity.meshGroup.userData.leftLeg.rotation.x = Math.sin(phase) * 0.45;
-                    entity.meshGroup.userData.rightLeg.rotation.x = -Math.sin(phase) * 0.45;
+                    entity.meshGroup.userData.leftLeg.rotation.x = Math.sin(phase) * 0.45 * blend;
+                    entity.meshGroup.userData.rightLeg.rotation.x = -Math.sin(phase) * 0.45 * blend;
                 }
                 if (entity.meshGroup.userData.leftArm) {
-                    entity.meshGroup.userData.leftArm.rotation.x = -Math.sin(phase) * 0.45;
-                    entity.meshGroup.userData.rightArm.rotation.x = Math.sin(phase) * 0.45;
+                    entity.meshGroup.userData.leftArm.rotation.x = -Math.sin(phase) * 0.45 * blend;
+                    entity.meshGroup.userData.rightArm.rotation.x = Math.sin(phase) * 0.45 * blend;
                 }
             }
         }
