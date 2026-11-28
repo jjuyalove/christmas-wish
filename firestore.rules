@@ -150,7 +150,7 @@ service cloud.firestore {
           && request.resource.data.author.size() <= 40
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 20000          // 글자 수 제한 없음(문서 1MB 한도 안에서 넉넉히)
+          && request.resource.data.text.size() <= 20000          // 글자 수 제한 없음(넉넉히 2만 자)
           && request.resource.data.createdAt is int;
         allow delete: if isRoomTeacher();
         allow update: if false;
