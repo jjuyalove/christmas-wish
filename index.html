@@ -2177,8 +2177,11 @@
             if (!cfg) return;
 
             // 강사가 수업을 끝냈으면 어떤 화면에 있든 바로 종료 안내로 넘긴다 (학생 전원 퇴장)
+            //  · 강사가 종료/다시 열기를 저장하는 중(__endingClass)에는 건너뛴다.
+            //    Firestore는 서버 확인 전에 내 화면에 먼저 반영해서, 저장이 거부되어도 잠깐 ended가 참으로 보인다.
+            //    그대로 두면 "종료하지 못했어요" 안내와 함께 종료 화면이 떠 버린다.
             if (cfg.ended === true) {
-                if (typeof handleRoomEnded === 'function') handleRoomEnded(cfg);
+                if (!window.__endingClass && typeof handleRoomEnded === 'function') handleRoomEnded(cfg);
                 return;
             }
 
@@ -6362,7 +6365,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-28-2';
+        const APP_BUILD = '2026-11-28-3';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
