@@ -15,7 +15,6 @@
     <link rel="apple-touch-icon" href="./image/icon-180.png">
     <title>크리스마스 소원 나무</title>
     <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
     <style>
         * {
@@ -173,7 +172,6 @@
         .animate-float {
             animation: floatSlow 2.6s ease-in-out infinite;
         }
-        #world-3d-container canvas,
         #world-2d-canvas {
             display: block;
             width: 100% !important;
@@ -231,9 +229,92 @@
 <body class="relative w-full h-[100dvh] overflow-hidden">
 
     <!-- ========================================================= -->
+    <!-- 0단계: 수업 방 고르기 (강사) — 학생은 선생님이 보여준 QR(?room=…&mode=student)로 바로 들어온다 -->
+    <!-- ========================================================= -->
+    <section id="step-room" class="relative hidden w-full h-[100dvh] flex flex-col items-center justify-center p-3 sm:p-6 z-30 bg-[#070b16] overflow-y-auto">
+        <img id="room-bg-img" src="./image/xmas_bg.webp" onerror="this.style.display='none'" alt=""
+            class="absolute inset-0 w-full h-full object-cover opacity-35 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient-to-b from-[#070b16]/80 via-[#0b132b]/70 to-[#070b16]/90 pointer-events-none"></div>
+
+        <div class="relative z-10 w-full max-w-md glass-panel rounded-[2rem] p-5 sm:p-7 shadow-2xl border border-amber-300/35 space-y-4 my-auto">
+            <div class="text-center space-y-1">
+                <div class="text-4xl">🏫</div>
+                <h1 class="text-2xl sm:text-3xl font-jua text-amber-300">수업 방 열기</h1>
+                <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
+                    선생님은 수업을 만들거나 이어서 들어가요.<br>
+                    <span class="text-sky-300 font-bold">학생은 선생님이 보여주는 QR로 입장</span>해요.
+                </p>
+            </div>
+
+            <!-- 최근 수업 -->
+            <div id="room-recent-wrap" class="hidden space-y-1.5">
+                <div class="text-xs font-bold text-slate-300 ml-1">최근 수업</div>
+                <div id="room-recent-list" class="space-y-1.5"></div>
+            </div>
+
+            <!-- 새 수업 만들기 -->
+            <button type="button" id="room-create-toggle" onclick="toggleRoomPanel('create')"
+                class="w-full py-3 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-lg shadow-xl active:scale-95 transition-all">
+                ➕ 새 수업 만들기
+            </button>
+            <div id="room-create-panel" class="hidden space-y-1.5">
+                <label class="block text-xs font-bold text-slate-300 ml-1">수업 이름</label>
+                <input type="text" id="room-title-input" maxlength="30" placeholder="예: 5학년 3반"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+
+                <label class="block text-xs font-bold text-slate-300 ml-1 pt-1">수업 코드 (학생·선생님이 함께 쓰는 이름)</label>
+                <div class="flex items-center gap-1.5">
+                    <input type="text" id="room-code-input" maxlength="24" placeholder="예: 1205-a" autocapitalize="off" autocomplete="off"
+                        class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                    <button type="button" onclick="generateRoomCode()" title="수업 코드 자동 만들기"
+                        class="px-3 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-amber-300 font-extrabold text-base shrink-0 active:scale-95">🎲</button>
+                </div>
+
+                <label class="block text-xs font-bold text-slate-300 ml-1 pt-1">강사 비밀번호 (6자 이상)</label>
+                <input type="password" id="room-pw-input" maxlength="40" placeholder="다른 기기에서도 이 비밀번호로 들어와요" autocomplete="new-password"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                <input type="password" id="room-pw2-input" maxlength="40" placeholder="비밀번호 한 번 더" autocomplete="new-password"
+                    onkeydown="if(event.key==='Enter') handleCreateRoom()"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+
+                <button type="button" onclick="handleCreateRoom()"
+                    class="w-full mt-1.5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base shadow-xl active:scale-95 transition-all">
+                    수업 방 만들기 🎄
+                </button>
+            </div>
+
+            <!-- 기존 수업에 강사로 들어가기 -->
+            <button type="button" id="room-join-toggle" onclick="toggleRoomPanel('join')"
+                class="w-full py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-sky-400/50 text-sky-200 font-extrabold text-sm shadow active:scale-95 transition-all">
+                🔑 수업 코드로 들어가기 (선생님)
+            </button>
+            <div id="room-join-panel" class="hidden space-y-1.5">
+                <label class="block text-xs font-bold text-slate-300 ml-1">수업 코드</label>
+                <input type="text" id="room-join-code" maxlength="24" placeholder="예: 1205-a" autocapitalize="off" autocomplete="off"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                <label class="block text-xs font-bold text-slate-300 ml-1 pt-1">강사 비밀번호</label>
+                <input type="password" id="room-join-pw" maxlength="40" placeholder="수업을 만들 때 정한 비밀번호" autocomplete="current-password"
+                    onkeydown="if(event.key==='Enter') handleTeacherJoin()"
+                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                <button type="button" onclick="handleTeacherJoin()"
+                    class="w-full mt-1.5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-base shadow-xl active:scale-95 transition-all">
+                    이 수업으로 들어가기
+                </button>
+            </div>
+
+            <p id="room-gate-status" class="hidden text-xs text-center font-bold text-amber-200 leading-relaxed"></p>
+
+            <p class="text-[11px] text-center text-slate-400 leading-relaxed pt-1">
+                비밀번호를 잊으면 같은 수업 코드로 새 수업을 만들거나,<br>
+                학생에게는 비밀번호 없이 QR만 보여 주세요.
+            </p>
+        </div>
+    </section>
+
+    <!-- ========================================================= -->
     <!-- 1단계: 입장 화면 (3번 기능: 테마 PNG 배경 썸네일 실시간 연동) -->
     <!-- ========================================================= -->
-    <section id="step-login" class="relative w-full h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 z-30 bg-[#070b16] overflow-hidden">
+    <section id="step-login" class="relative hidden w-full h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 z-30 bg-[#070b16] overflow-hidden">
         <!-- 배경 썸네일 이미지 레이어 -->
         <img id="login-bg-img" src="./image/xmas_bg.webp" onerror="this.style.display='none'" alt=""
             class="absolute inset-0 w-full h-full object-cover opacity-40 scale-105 transition-all duration-700 pointer-events-none">
@@ -245,6 +326,9 @@
                     🎄
                 </div>
                 <h1 id="login-title" class="text-3xl sm:text-4xl font-jua text-amber-300 tracking-wide">크리스마스 소원 나무</h1>
+                <div id="login-room-badge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-300/50 text-xs sm:text-sm font-extrabold text-sky-200 max-w-full">
+                    <span>🏫</span><span id="login-room-name" class="truncate">수업</span>
+                </div>
                 <p id="login-subtitle" class="text-base sm:text-lg text-slate-100 leading-relaxed">
                     선생님 이름을 입력하고<br>밤하늘 소원 나무 광장을 열어보세요
                 </p>
@@ -261,6 +345,16 @@
                 class="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 font-extrabold text-xl shadow-xl hover:brightness-110 active:scale-95 transition-all">
                 다음: 캐릭터 만들기 👉
             </button>
+
+            <div class="flex items-center justify-center gap-3 text-[11px] font-bold text-slate-400">
+                <button type="button" id="login-switch-room-btn" onclick="goHomeReset()" class="hover:text-amber-300 underline underline-offset-2">
+                    수업 바꾸기
+                </button>
+                <span class="text-slate-600">|</span>
+                <button type="button" id="login-teacher-link" onclick="switchToTeacherGate()" class="hover:text-amber-300 underline underline-offset-2 hidden">
+                    선생님이신가요?
+                </button>
+            </div>
 
             <p id="sync-status-text" class="text-xs sm:text-sm font-medium text-emerald-400 flex items-center justify-center gap-2 pt-1">
                 <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
@@ -401,7 +495,7 @@
     </section>
 
     <!-- ========================================================= -->
-    <!-- 3단계: 2.5D 고화질 & 3D 입체무대 통합 소원 광장 월드 -->
+    <!-- 3단계: 2.5D 고화질 소원 광장 월드 -->
     <!-- ========================================================= -->
     <section id="step-world" class="hidden fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-[#070b16]">
         <!-- 세로 모드 안내: 화면을 가리지 않는 안내 배너 (잠시 뒤 자동으로 사라짐) -->
@@ -411,11 +505,8 @@
                 class="w-5 h-5 rounded-full bg-slate-800 text-slate-200 flex items-center justify-center text-[10px] leading-none shrink-0">✕</button>
         </div>
 
-        <!-- 1번 방식: 2.5D 고화질 PNG 배경 + 원근감 걷기 캔버스 -->
+        <!-- 2.5D 고화질 PNG 배경 + 원근감 걷기 캔버스 -->
         <canvas id="world-2d-canvas" class="absolute inset-0 w-full h-full z-0 cursor-pointer"></canvas>
-
-        <!-- 2번 방식: Three.js 3D 복셀 캐릭터 + PNG 파노라마 무대 컨테이너 -->
-        <div id="world-3d-container" class="hidden absolute inset-0 w-full h-full z-0 cursor-pointer"></div>
 
         <!-- 상단 HUD 아이콘 바 -->
         <div id="hud-top" class="relative z-20 px-2.5 pt-2 flex flex-col gap-1.5 pointer-events-none">
@@ -442,12 +533,6 @@
                             <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
                         </svg>
                     </button>
-
-                    <!-- 3D 모드일 때만 보이는 시점 복귀 버튼 -->
-                    <button type="button" id="cam-reset-btn" onclick="resetCameraView()" title="3D 정면 시점으로 복귀"
-                        class="hidden px-2.5 h-9 rounded-full bg-slate-900/90 hover:bg-slate-800 border border-slate-500/70 text-slate-200 text-[11px] font-bold items-center gap-1 shadow-lg active:scale-95 transition-all">
-                        <span>🎥 시점복귀</span>
-                    </button>
                 </div>
 
                 <!-- 우측 아이콘 그룹 -->
@@ -473,17 +558,10 @@
                 </div>
             </div>
 
-            <!-- 선생님 전용 설정 바 (1번 2.5D / 2번 3D 무대 방식 전환 포함) -->
+            <!-- 선생님 전용 설정 바 -->
             <!-- (배경 흐림 효과는 2.5D 무대가 30fps로 계속 그려지는 동안 GPU가 매 프레임 다시 흐리게 만드느라
                  발열·배터리에 부담을 준다. 바탕이 어차피 진한 검정이라 흐림 없이도 모습은 거의 같다.) -->
             <div id="teacher-panel" class="hidden pointer-events-auto self-end bg-[#050811] px-2.5 py-1.5 rounded-2xl flex flex-wrap items-center gap-1.5 border border-amber-400/60 shadow-2xl">
-                <!-- 무대 렌더링 방식 전환 (방안 1 vs 방안 2) -->
-                <select id="render-mode-select" onchange="changeTeacherRenderMode(this.value)" title="1번 2.5D 고화질 배경 / 2번 3D 입체무대 전환"
-                    class="bg-amber-400 text-slate-950 text-xs font-extrabold rounded-lg px-2 py-1.5 border border-amber-200 focus:outline-none">
-                    <option value="2.5d">🖼️ 2.5D 고화질무대</option>
-                    <option value="3d">🧊 3D 입체무대</option>
-                </select>
-
                 <!-- 배경 테마 목록 -->
                 <select id="theme-select" onchange="changeTeacherTheme(this.value)" title="배경 테마 목록"
                     class="bg-slate-900 text-amber-300 text-xs font-extrabold rounded-lg px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-amber-400">
@@ -599,8 +677,9 @@
                 <h3 class="font-jua text-2xl text-amber-300">📱 학생 입장 QR 코드</h3>
                 <button type="button" onclick="closeQrModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm hover:bg-slate-700">✕</button>
             </div>
+            <p id="qr-room-label" class="text-xs sm:text-sm text-amber-200 font-extrabold break-words">🏫 수업</p>
             <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">
-                스마트폰 카메라로 QR코드를 비추면<br>학생 전용 입장 화면으로 바로 접속됩니다.
+                스마트폰 카메라로 QR코드를 비추면<br>이 수업의 학생 입장 화면으로 바로 접속됩니다.
             </p>
             <div class="bg-white p-3.5 rounded-2xl inline-block mx-auto shadow-inner">
                 <img id="qr-code-img" src="" alt="학생 입장 QR 코드" class="w-44 h-44 mx-auto block">
@@ -625,16 +704,18 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.appState = window.appState || {
             userId: 'user_' + Math.random().toString(36).substring(2, 10),
             userName: '',
             role: 'teacher',
+            roomId: null,
+            roomTitle: '',
+            isTeacherAuthed: false,
             customMode: 'preset',
             preset: { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' },
             customDataUrl: null,
-            renderMode: '2.5d',
             theme: 'christmas',
             bgm: 'xmas',
             bgmSeq: 0,
@@ -646,14 +727,212 @@
 
         let db = null;
         let auth = null;
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'christmas-wish-street-default';
+        let firebaseApp = null;
+        // 시험용: ?app=test-... 로 열면 시험용 저장 공간을 따로 쓴다 (실제 수업 데이터와 섞이지 않음)
+        const APP_OVERRIDE = (() => {
+            try {
+                const v = new URLSearchParams(window.location.search).get('app') || '';
+                return /^test-[a-z0-9][a-z0-9-]{1,30}$/.test(v) ? v : '';
+            } catch (e) { return ''; }
+        })();
+        const appId = APP_OVERRIDE || (typeof __app_id !== 'undefined' ? __app_id : 'christmas-wish-street-default');
 
         window.remotePlayers = {};
         window.lanterns = [];
         window.treeWishes = [];
         window.seenMessageIds = new Set();
 
-        async function initFirebaseSync() {
+        // =========================================================
+        // 경로: artifacts/{appId}/public/data/rooms/{roomId}/...
+        //   수업 방(roomId)마다 소원·나무소원·채팅·참가자를 따로 둔다.
+        //   (예전에는 프로젝트 전체가 roomConfig/main 한 방을 같이 써서 반이 둘이면 서로 설정을 뺏었다)
+        // =========================================================
+        const ROOT_PATH = ['artifacts', appId, 'public', 'data'];
+        const roomRef = (roomId) => doc(db, ...ROOT_PATH, 'rooms', roomId);
+        const roomSubCol = (roomId, name) => collection(db, ...ROOT_PATH, 'rooms', roomId, name);
+        const playerRef = (roomId, uid) => doc(db, ...ROOT_PATH, 'rooms', roomId, 'players', uid);
+
+        // 컬렉션을 통째로 구독하지 않도록 최근 것만 받는다 (무제한 읽기·느려짐 방지)
+        const SUB_LIMITS = { chats: 100, tree_wishes: 200, wishes: 200 };
+
+        let currentRoomId = null;
+        let roomUnsubs = [];
+        let lastPublishedAvatar;          // undefined = 아직 한 번도 안 보냄(첫 전송에서 반드시 포함)
+        let initRunning = false;
+        let initAttempts = 0;
+        let readyResolve = null;
+        const readyPromise = new Promise((res) => { readyResolve = res; });
+
+        // 실패를 무음으로 넘기지 않고 화면 쪽 토스트로 알린다 (화면에 notifyCloudError가 있으면)
+        function reportCloudError(kind, err) {
+            try {
+                if (typeof window.notifyCloudError === 'function') window.notifyCloudError(kind || 'cloud', err);
+            } catch (e) {}
+        }
+        // 서버 없이 혼자 보는 연습 모드에서는 어떤 쓰기도 시도하지 않는다 (오류 토스트도 띄우지 않음)
+        function writesDisabled() { return !!window.__soloMode; }
+
+        function errorCode(err) {
+            if (!err) return 'error';
+            return String(err.code || err.message || err);
+        }
+
+        // =========================================================
+        // 강사 비밀번호 해시 (PBKDF2-SHA256, 12만 회)
+        //   Firestore 보안 규칙은 비밀번호를 검증할 수 없어서 클라이언트가 대조한다.
+        //   → 평문 저장 없이, 대입(무차별 대입)이 느린 해시로만 보관한다.
+        // =========================================================
+        const HASH_PBKDF2 = 'pbkdf2-sha256';
+        const HASH_FALLBACK = 'sha256-loop';
+        const PBKDF2_ITERATIONS = 120000;
+        const FALLBACK_ITERATIONS = 20000;
+
+        function bytesToB64(bytes) {
+            let s = '';
+            for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+            return btoa(s);
+        }
+        function b64ToBytes(b64) {
+            const raw = atob(String(b64 || ''));
+            const out = new Uint8Array(raw.length);
+            for (let i = 0; i < raw.length; i++) out[i] = raw.charCodeAt(i);
+            return out;
+        }
+        function randomSaltB64() {
+            const b = new Uint8Array(16);
+            try {
+                window.crypto.getRandomValues(b);
+            } catch (e) {
+                for (let i = 0; i < b.length; i++) b[i] = Math.floor(Math.random() * 256);
+            }
+            return bytesToB64(b);
+        }
+
+        // crypto.subtle을 못 쓰는 환경(http 주소·아주 오래된 브라우저)용 SHA-256 폴백
+        const SHA256_K = new Uint32Array([
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ]);
+        function rotr32(x, n) { return ((x >>> n) | (x << (32 - n))) >>> 0; }
+        function sha256Bytes(input) {
+            const H = new Uint32Array([
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
+            ]);
+            const len = input.length;
+            const bitLen = len * 8;
+            const total = (((len + 8) >> 6) + 1) * 64;
+            const buf = new Uint8Array(total);
+            buf.set(input);
+            buf[len] = 0x80;
+            const hi = Math.floor(bitLen / 4294967296);
+            const lo = bitLen % 4294967296;
+            buf[total - 8] = (hi >>> 24) & 0xff;
+            buf[total - 7] = (hi >>> 16) & 0xff;
+            buf[total - 6] = (hi >>> 8) & 0xff;
+            buf[total - 5] = hi & 0xff;
+            buf[total - 4] = (lo >>> 24) & 0xff;
+            buf[total - 3] = (lo >>> 16) & 0xff;
+            buf[total - 2] = (lo >>> 8) & 0xff;
+            buf[total - 1] = lo & 0xff;
+
+            const w = new Uint32Array(64);
+            for (let off = 0; off < total; off += 64) {
+                for (let i = 0; i < 16; i++) {
+                    w[i] = ((buf[off + i * 4] << 24) | (buf[off + i * 4 + 1] << 16) | (buf[off + i * 4 + 2] << 8) | buf[off + i * 4 + 3]) >>> 0;
+                }
+                for (let i = 16; i < 64; i++) {
+                    const s0 = rotr32(w[i - 15], 7) ^ rotr32(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+                    const s1 = rotr32(w[i - 2], 17) ^ rotr32(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+                    w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+                }
+                let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+                for (let i = 0; i < 64; i++) {
+                    const S1 = rotr32(e, 6) ^ rotr32(e, 11) ^ rotr32(e, 25);
+                    const ch = (e & f) ^ (~e & g);
+                    const t1 = (h + S1 + ch + SHA256_K[i] + w[i]) >>> 0;
+                    const S0 = rotr32(a, 2) ^ rotr32(a, 13) ^ rotr32(a, 22);
+                    const maj = (a & b) ^ (a & c) ^ (b & c);
+                    const t2 = (S0 + maj) >>> 0;
+                    h = g; g = f; f = e; e = (d + t1) >>> 0;
+                    d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+                }
+                H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0;
+                H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+                H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0;
+                H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+            }
+            const out = new Uint8Array(32);
+            for (let i = 0; i < 8; i++) {
+                out[i * 4] = (H[i] >>> 24) & 0xff;
+                out[i * 4 + 1] = (H[i] >>> 16) & 0xff;
+                out[i * 4 + 2] = (H[i] >>> 8) & 0xff;
+                out[i * 4 + 3] = H[i] & 0xff;
+            }
+            return out;
+        }
+
+        async function hashPassword(password, saltB64, iterations, algo) {
+            const enc = new TextEncoder();
+            const saltBytes = b64ToBytes(saltB64);
+            const useFallback = algo === HASH_FALLBACK || !(window.crypto && window.crypto.subtle);
+            if (!useFallback) {
+                const keyMaterial = await window.crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+                const bits = await window.crypto.subtle.deriveBits(
+                    { name: 'PBKDF2', salt: saltBytes, iterations: Number(iterations) || PBKDF2_ITERATIONS, hash: 'SHA-256' },
+                    keyMaterial, 256
+                );
+                return bytesToB64(new Uint8Array(bits));
+            }
+            if (algo === HASH_PBKDF2) {
+                // 이 기기에서는 PBKDF2를 쓸 수 없음 → 조용히 다른 해시로 바꾸면 대조가 깨지므로 알린다
+                throw new Error('unsupported-hash');
+            }
+            const pwBytes = enc.encode(password);
+            const first = new Uint8Array(saltBytes.length + pwBytes.length);
+            first.set(saltBytes, 0);
+            first.set(pwBytes, saltBytes.length);
+            let digest = sha256Bytes(first);
+            const rounds = Number(iterations) || FALLBACK_ITERATIONS;
+            for (let i = 0; i < rounds; i++) {
+                const roundBuf = new Uint8Array(digest.length + 4);
+                roundBuf.set(digest, 0);
+                new DataView(roundBuf.buffer).setUint32(digest.length, i, false);
+                digest = sha256Bytes(roundBuf);
+            }
+            return bytesToB64(digest);
+        }
+
+        // =========================================================
+        // 연결 준비
+        // =========================================================
+        async function ensureReady(timeoutMs) {
+            if (window.appState.isFirebaseReady && db && auth && auth.currentUser) return true;
+            if (!initRunning) init();
+            await Promise.race([
+                readyPromise,
+                new Promise((r) => setTimeout(r, timeoutMs || 9000))
+            ]);
+            return !!(window.appState.isFirebaseReady && db && auth && auth.currentUser);
+        }
+
+        function setSyncStatus(html) {
+            const statusEl = document.getElementById('sync-status-text');
+            if (statusEl) statusEl.innerHTML = html;
+        }
+        function setRoomGateStatus(text) {
+            if (typeof window.setRoomGateStatus === 'function') window.setRoomGateStatus(text);
+        }
+
+        async function init() {
+            if (initRunning || (window.appState.isFirebaseReady && db)) return;
+            initRunning = true;
+            initAttempts++;
             try {
                 const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
                     ? JSON.parse(__firebase_config)
@@ -665,193 +944,383 @@
                         messagingSenderId: "937185155600",
                         appId: "1:937185155600:web:1213eb296d040c0e460895"
                     };
-                const app = initializeApp(firebaseConfig);
-                auth = getAuth(app);
-                db = getFirestore(app);
+                if (!firebaseApp) firebaseApp = initializeApp(firebaseConfig);
+                auth = getAuth(firebaseApp);
+                db = getFirestore(firebaseApp);
 
-                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                    await signInWithCustomToken(auth, __initial_auth_token);
-                } else {
-                    await signInAnonymously(auth);
+                if (!auth.currentUser) {
+                    if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                        await signInWithCustomToken(auth, __initial_auth_token);
+                    } else {
+                        await signInAnonymously(auth);
+                    }
                 }
-                if (auth.currentUser) {
-                    window.appState.userId = auth.currentUser.uid;
-                }
+                if (auth.currentUser) window.appState.userId = auth.currentUser.uid;
                 window.appState.isFirebaseReady = true;
 
-                const statusEl = document.getElementById('sync-status-text');
-                if (statusEl) {
-                    statusEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> 실시간 광장 서버 연결 완료`;
+                setSyncStatus('<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> 실시간 광장 서버 연결 완료');
+                if (typeof window.onCloudReady === 'function') {
+                    try { window.onCloudReady(); } catch (e) {}
                 }
-
-                // 1. 참여자 실시간 동기화
-                const playersCol = collection(db, 'artifacts', appId, 'public', 'data', 'players');
-                onSnapshot(playersCol, (snap) => {
-                    const now = Date.now();
-                    snap.forEach((d) => {
-                        if (d.id === window.appState.userId) return;
-                        const data = d.data();
-                        if (data.updatedAt && now - data.updatedAt < 180000) {
-                            if (!window.remotePlayers[d.id]) {
-                                window.remotePlayers[d.id] = {
-                                    id: d.id,
-                                    name: data.name || '친구',
-                                    role: data.role || 'student',
-                                    customMode: data.customMode || 'preset',
-                                    preset: data.preset || { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' },
-                                    customDataUrl: data.customDataUrl || null,
-                                    customImg: null,
-                                    x: data.x ?? 0.5,
-                                    y: data.y ?? 0.84,
-                                    targetX: data.targetX ?? 0.5,
-                                    targetY: data.targetY ?? 0.84,
-                                    walkPhase: 0,
-                                    lastSeen: data.updatedAt,
-                                    meshGroup: null
-                                };
-                            } else {
-                                const p = window.remotePlayers[d.id];
-                                p.name = data.name || p.name;
-                                p.role = data.role || p.role;
-                                p.customMode = data.customMode || 'preset';
-                                if (data.preset) p.preset = data.preset;
-                                p.lastSeen = data.updatedAt;
-                                if (data.customDataUrl && p.customDataUrl !== data.customDataUrl) {
-                                    p.customDataUrl = data.customDataUrl;
-                                    p.customImg = null;
-                                    p.needsRebuild = true;
-                                }
-                                if (typeof data.targetX === 'number') p.targetX = data.targetX;
-                                if (typeof data.targetY === 'number') p.targetY = data.targetY;
-                            }
-                        }
-                    });
-                    if (typeof window.updateParticipantCount === 'function') window.updateParticipantCount();
-                }, () => {});
-
-                // 2. 방 설정(무대방식 & 테마 & BGM & 가상친구) 실시간 동기화
-                //    실제 적용은 화면 스크립트의 window.applyRoomConfig 한 곳에서 처리한다.
-                //    (강사 화면과 학생 화면이 같은 함수로 그려지므로 테마·배경음악이 똑같이 바뀐다)
-                const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'roomConfig', 'main');
-                onSnapshot(roomRef, (docSnap) => {
-                    if (!docSnap.exists()) return;
-                    if (typeof window.applyRoomConfig === 'function') {
-                        window.applyRoomConfig(docSnap.data(), { fromRemote: true });
-                    }
-                }, () => {});
-
-                // 실시간 채널이 끊긴 채로 남아 있으면(학교 와이파이·화면 꺼짐 등) 다시 한 번 직접 읽어 보정한다
-                window.resyncRoomConfigFromCloud = async function() {
-                    if (!db) return;
-                    try {
-                        const snap = await getDoc(roomRef);
-                        if (snap.exists() && typeof window.applyRoomConfig === 'function') {
-                            window.applyRoomConfig(snap.data(), { fromRemote: true });
-                        }
-                    } catch (e) {}
-                };
-                document.addEventListener('visibilitychange', () => {
-                    if (!document.hidden && typeof window.resyncRoomConfigFromCloud === 'function') {
-                        window.resyncRoomConfigFromCloud();
-                    }
-                });
-                setInterval(() => {
-                    if (!document.hidden && typeof window.resyncRoomConfigFromCloud === 'function') {
-                        window.resyncRoomConfigFromCloud();
-                    }
-                }, 30000);
-
-                // 3. 소원 풍등 실시간 동기화
-                const wishesCol = collection(db, 'artifacts', appId, 'public', 'data', 'wishes');
-                onSnapshot(wishesCol, (snap) => {
-                    snap.docChanges().forEach((change) => {
-                        if (change.type === 'added') {
-                            const w = change.doc.data();
-                            const key = w.clientWishId || change.doc.id;
-                            if (window.lanterns.some(l => l.id === key)) return;
-                            if (!w.createdAt || Date.now() - w.createdAt < 65000) {
-                                if (typeof window.spawnLantern === 'function') {
-                                    window.spawnLantern(key, w.author, w.text, w.startX, w.startY, w.driftDir, w.swayAmp, w.swayFreq);
-                                }
-                            }
-                        }
-                    });
-                }, () => {});
-
-                // 4. 소원 나무 카드 실시간 동기화
-                const treeWishesCol = collection(db, 'artifacts', appId, 'public', 'data', 'tree_wishes');
-                onSnapshot(treeWishesCol, (snap) => {
-                    // 소원초기화가 서버 삭제를 마칠 때까지는 스냅샷으로 예전 목록을 되살리지 않는다
-                    if (window.__wishesResetting) return;
-                    const list = [];
-                    snap.forEach((d) => {
-                        list.push({ docId: d.id, ...d.data() });
-                    });
-                    list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-                    window.treeWishes = list;
-                    if (typeof window.rebuild3DTreeOrnaments === 'function') window.rebuild3DTreeOrnaments();
-                }, () => {});
-
-                // 5. 실시간 채팅 동기화
-                const chatsCol = collection(db, 'artifacts', appId, 'public', 'data', 'chats');
-                onSnapshot(chatsCol, (snap) => {
-                    snap.docChanges().forEach((change) => {
-                        if (change.type === 'added') {
-                            const c = change.doc.data();
-                            const cid = c.clientChatId || change.doc.id;
-                            if (window.seenMessageIds.has(cid)) return;
-                            window.seenMessageIds.add(cid);
-                            if (c.createdAt && c.createdAt < (window.appState.enteredAt - 1500)) return;
-                            if (typeof window.appendChatMessage === 'function') {
-                                window.appendChatMessage(c.author, c.role, c.text, c.avatarInfo || null);
-                            }
-                        }
-                    });
-                }, () => {});
+                if (readyResolve) { readyResolve(true); readyResolve = null; }
             } catch (err) {
-                const statusEl = document.getElementById('sync-status-text');
-                if (statusEl) {
-                    statusEl.innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 단독 체험 모드`;
+                setSyncStatus('<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 단독 체험 모드 (서버 연결 없이 화면만)');
+                if (readyResolve && initAttempts >= 4) { readyResolve(false); readyResolve = null; }
+                // 학교 와이파이가 늦게 붙는 경우를 위해 잠시 뒤 자동으로 다시 시도한다
+                if (!window.appState.isFirebaseReady && initAttempts < 8) {
+                    setTimeout(() => { init(); }, 4000 + initAttempts * 2000);
                 }
+            } finally {
+                initRunning = false;
             }
         }
 
-        window.syncMyPlayerToCloud = async function(p) {
-            if (!window.appState.isFirebaseReady || !db) return;
+        window.addEventListener('online', () => {
+            initAttempts = 0;
+            if (!window.appState.isFirebaseReady) init();
+        });
+
+        // =========================================================
+        // 수업 방 만들기 / 강사 확인 / 방 열기
+        // =========================================================
+        async function createRoom(opts) {
+            const ok = await ensureReady();
+            if (!ok) return { ok: false, message: '서버에 연결하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.' };
+            const roomId = opts.roomId;
             try {
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'players', window.appState.userId), {
-                    name: p.name,
-                    role: p.role,
-                    customMode: p.customMode,
-                    preset: p.preset,
-                    customDataUrl: p.customMode === 'draw' ? p.customDataUrl : null,
-                    x: p.x,
-                    y: p.y,
-                    targetX: p.targetX,
-                    targetY: p.targetY,
-                    updatedAt: Date.now()
-                }, { merge: true });
+                const existing = await getDoc(roomRef(roomId));
+                if (existing.exists()) {
+                    return { ok: false, message: '같은 수업 코드가 이미 있어요. 다른 코드로 만들어 주세요.' };
+                }
+            } catch (e) {
+                return { ok: false, message: '수업 코드를 확인하지 못했어요. (' + errorCode(e) + ')' };
+            }
+
+            const salt = randomSaltB64();
+            const fallback = !(window.crypto && window.crypto.subtle);
+            const algo = fallback ? HASH_FALLBACK : HASH_PBKDF2;
+            const iterations = fallback ? FALLBACK_ITERATIONS : PBKDF2_ITERATIONS;
+            let hash;
+            try {
+                hash = await hashPassword(opts.password, salt, iterations, algo);
+            } catch (e) {
+                return { ok: false, message: '비밀번호를 안전하게 저장하지 못했어요. https 주소에서 다시 시도해 주세요.' };
+            }
+
+            const uid = auth.currentUser.uid;
+            const now = Date.now();
+            const data = {
+                title: String(opts.title || '').slice(0, 40),
+                ownerUid: uid,
+                teacherUids: [uid],
+                teacherHash: hash,
+                teacherSalt: salt,
+                teacherIter: iterations,
+                teacherAlgo: algo,
+                teacherClaimedAt: now,
+                theme: opts.theme || 'christmas',
+                bgm: opts.bgm || 'xmas',
+                bgmSeq: 1,
+                showAiFriends: opts.showAiFriends !== false,
+                createdAt: now,
+                updatedAt: now,
+                appVersion: 2
+            };
+            try {
+                await setDoc(roomRef(roomId), data);
+            } catch (e) {
+                return { ok: false, message: '수업 방을 만들지 못했어요. (' + errorCode(e) + ')' };
+            }
+            return { ok: true, roomId, data };
+        }
+
+        async function getRoom(roomId) {
+            const ok = await ensureReady();
+            if (!ok) return { ok: false, reason: 'offline' };
+            try {
+                const snap = await getDoc(roomRef(roomId));
+                if (!snap.exists()) return { ok: false, reason: 'missing' };
+                return { ok: true, roomId, data: snap.data() };
+            } catch (e) {
+                return { ok: false, reason: 'error', error: errorCode(e) };
+            }
+        }
+
+        async function verifyAndJoinRoom(roomId, password) {
+            const ok = await ensureReady();
+            if (!ok) return { ok: false, reason: 'offline', message: '서버에 연결하지 못했어요. 인터넷 연결을 확인해 주세요.' };
+            let snap;
+            try {
+                snap = await getDoc(roomRef(roomId));
+            } catch (e) {
+                return { ok: false, reason: 'error', message: '수업을 확인하지 못했어요. (' + errorCode(e) + ')' };
+            }
+            if (!snap.exists()) {
+                return { ok: false, reason: 'missing', message: '그 코드의 수업이 없어요. 수업 코드를 다시 확인해 주세요.' };
+            }
+            const data = snap.data();
+            if (!data.teacherHash) {
+                return { ok: false, reason: 'legacy', message: '이 수업은 예전 방식이라 비밀번호가 없어요. 같은 코드로 새 수업을 만들어 주세요.' };
+            }
+            const algo = data.teacherAlgo || HASH_PBKDF2;
+            const iterations = Number(data.teacherIter) || PBKDF2_ITERATIONS;
+            let hash;
+            try {
+                hash = await hashPassword(password, data.teacherSalt || '', iterations, algo);
+            } catch (e) {
+                return { ok: false, reason: 'hash', message: '이 기기에서는 비밀번호를 확인할 수 없어요. https 주소로 열어 주세요.' };
+            }
+            if (hash !== data.teacherHash) {
+                return { ok: false, reason: 'password', message: '강사 비밀번호가 맞지 않아요.' };
+            }
+
+            // 이 기기를 강사 기기로 등록 (기존 강사 기기 권한은 그대로 유지)
+            const uid = auth.currentUser.uid;
+            const uids = Array.isArray(data.teacherUids) ? data.teacherUids.slice() : [];
+            if (data.ownerUid && uids.indexOf(data.ownerUid) < 0) uids.push(data.ownerUid);
+            let claimWarning = '';
+            if (uids.indexOf(uid) < 0) {
+                if (uids.length >= 6) {
+                    claimWarning = '강사 기기가 6대를 넘어 이 기기는 설정을 바꿀 수 없어요.';
+                } else {
+                    uids.push(uid);
+                    try {
+                        await setDoc(roomRef(roomId), { teacherUids: uids, teacherClaimedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
+                    } catch (e) {
+                        claimWarning = '강사 권한을 등록하지 못했어요. 설정 변경·소원초기화가 막힐 수 있어요. (' + errorCode(e) + ')';
+                    }
+                }
+            }
+            return { ok: true, roomId, data, claimWarning };
+        }
+
+        // 방을 열고 실시간 구독을 시작한다 (이전 방 구독은 먼저 정리)
+        async function openRoom(roomId) {
+            const ok = await ensureReady();
+            if (!ok) return { ok: false, reason: 'offline' };
+            closeRoom();
+            currentRoomId = roomId;
+            lastPublishedAvatar = undefined;
+
+            let initial = null;
+            try {
+                const snap = await getDoc(roomRef(roomId));
+                if (!snap.exists()) return { ok: false, reason: 'missing' };
+                initial = snap.data();
+            } catch (e) {
+                reportCloudError('room', e);
+                return { ok: false, reason: 'error' };
+            }
+
+            // 1. 방 설정(테마·배경음악·가상친구) 실시간 반영
+            roomUnsubs.push(onSnapshot(roomRef(roomId), (snap) => {
+                if (!snap.exists()) return;
+                if (typeof window.applyRoomConfig === 'function') {
+                    window.applyRoomConfig(snap.data(), { fromRemote: true });
+                }
+            }, (err) => reportCloudError('room', err)));
+
+            // 2. 참가자 (나간 사람 문서 삭제 + 3분 지난 유령 캐릭터 정리)
+            roomUnsubs.push(onSnapshot(roomSubCol(roomId, 'players'), (snap) => {
+                const now = Date.now();
+                snap.docChanges().forEach((change) => {
+                    const id = change.doc.id;
+                    if (change.type === 'removed') {
+                        delete window.remotePlayers[id];
+                        return;
+                    }
+                    if (id === window.appState.userId) return;
+                    const data = change.doc.data();
+                    if (!data.updatedAt || now - data.updatedAt > 180000) {
+                        delete window.remotePlayers[id];
+                        return;
+                    }
+                    if (!window.remotePlayers[id]) {
+                        window.remotePlayers[id] = {
+                            id: id,
+                            name: data.name || '친구',
+                            role: data.role || 'student',
+                            customMode: data.customMode || 'preset',
+                            preset: data.preset || { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' },
+                            customDataUrl: data.customDataUrl || null,
+                            customImg: null,
+                            x: data.x ?? 0.5,
+                            y: data.y ?? 0.84,
+                            targetX: data.targetX ?? 0.5,
+                            targetY: data.targetY ?? 0.84,
+                            walkPhase: 0,
+                            lastSeen: data.updatedAt
+                        };
+                    } else {
+                        const p = window.remotePlayers[id];
+                        p.name = data.name || p.name;
+                        p.role = data.role || p.role;
+                        p.customMode = data.customMode || 'preset';
+                        if (data.preset) p.preset = data.preset;
+                        p.lastSeen = data.updatedAt;
+                        if (data.customDataUrl !== undefined && p.customDataUrl !== data.customDataUrl) {
+                            p.customDataUrl = data.customDataUrl;
+                            p.customImg = null;
+                        }
+                        if (typeof data.targetX === 'number') p.targetX = data.targetX;
+                        if (typeof data.targetY === 'number') p.targetY = data.targetY;
+                    }
+                });
+                Object.keys(window.remotePlayers).forEach((id) => {
+                    const p = window.remotePlayers[id];
+                    if (!p || now - (p.lastSeen || 0) > 180000) delete window.remotePlayers[id];
+                });
+                if (typeof window.updateParticipantCount === 'function') window.updateParticipantCount();
+            }, (err) => reportCloudError('players', err)));
+
+            // 3. 소원 풍등 (최근 200건만)
+            const wishesQuery = query(roomSubCol(roomId, 'wishes'), orderBy('createdAt', 'desc'), limit(SUB_LIMITS.wishes));
+            roomUnsubs.push(onSnapshot(wishesQuery, (snap) => {
+                snap.docChanges().forEach((change) => {
+                    if (change.type !== 'added') return;
+                    const w = change.doc.data();
+                    const key = w.clientWishId || change.doc.id;
+                    if (window.lanterns.some(l => l.id === key)) return;
+                    if (!w.createdAt || Date.now() - w.createdAt < 65000) {
+                        if (typeof window.spawnLantern === 'function') {
+                            window.spawnLantern(key, w.author, w.text, w.startX, w.startY, w.driftDir, w.swayAmp, w.swayFreq);
+                        }
+                    }
+                });
+            }, (err) => reportCloudError('wishes', err)));
+
+            // 4. 소원 나무 카드 (최근 200건만)
+            const treeQuery = query(roomSubCol(roomId, 'tree_wishes'), orderBy('createdAt', 'desc'), limit(SUB_LIMITS.tree_wishes));
+            roomUnsubs.push(onSnapshot(treeQuery, (snap) => {
+                // 소원초기화가 서버 삭제를 마칠 때까지는 스냅샷으로 예전 목록을 되살리지 않는다
+                if (window.__wishesResetting) return;
+                const list = [];
+                snap.forEach((d) => { list.push({ docId: d.id, ...d.data() }); });
+                list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                window.treeWishes = list;
+            }, (err) => reportCloudError('wishes', err)));
+
+            // 5. 채팅 (최근 100건만)
+            const chatsQuery = query(roomSubCol(roomId, 'chats'), orderBy('createdAt', 'desc'), limit(SUB_LIMITS.chats));
+            roomUnsubs.push(onSnapshot(chatsQuery, (snap) => {
+                const fresh = [];
+                snap.docChanges().forEach((change) => {
+                    if (change.type !== 'added') return;
+                    const c = change.doc.data();
+                    const cid = c.clientChatId || change.doc.id;
+                    if (window.seenMessageIds.has(cid)) return;
+                    window.seenMessageIds.add(cid);
+                    if (c.createdAt && c.createdAt < (window.appState.enteredAt - 1500)) return;
+                    fresh.push(c);
+                });
+                fresh.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                fresh.forEach((c) => {
+                    if (typeof window.appendChatMessage === 'function') {
+                        window.appendChatMessage(c.author, c.role, c.text, c.avatarInfo || null);
+                    }
+                });
+            }, (err) => reportCloudError('chat', err)));
+
+            return { ok: true, roomId, data: initial };
+        }
+
+        function closeRoom() {
+            roomUnsubs.forEach((unsub) => { try { unsub(); } catch (e) {} });
+            roomUnsubs = [];
+            currentRoomId = null;
+            lastPublishedAvatar = undefined;
+            window.remotePlayers = {};
+            window.treeWishes = [];
+            try { window.seenMessageIds.clear(); } catch (e) {}
+            if (Array.isArray(window.lanterns)) window.lanterns.length = 0;
+        }
+
+        window.wishCloud = {
+            ready: ensureReady,
+            createRoom,
+            verifyAndJoinRoom,
+            getRoom,
+            openRoom,
+            closeRoom,
+            getRoomId: () => currentRoomId,
+            isOnline: () => !!(window.appState.isFirebaseReady && db && auth && auth.currentUser)
+        };
+
+        // =========================================================
+        // 내 캐릭터 위치·모습 동기화
+        // =========================================================
+        window.syncMyPlayerToCloud = async function(p, opts) {
+            if (writesDisabled()) return false;
+            if (!currentRoomId || !window.appState.isFirebaseReady || !db || !auth) return false;
+            const o = opts || {};
+            const payload = {
+                name: String(p.name || '친구').slice(0, 10),
+                role: p.role === 'teacher' ? 'teacher' : 'student',
+                customMode: p.customMode === 'draw' ? 'draw' : 'preset',
+                preset: p.preset || { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' },
+                x: Number(p.x) || 0,
+                y: Number(p.y) || 0,
+                targetX: Number(p.targetX) || 0,
+                targetY: Number(p.targetY) || 0,
+                updatedAt: Date.now()
+            };
+            // 직접 그린 그림은 바뀌었을 때만 함께 보낸다 (이동마다 보내면 트래픽·무료 할당량 낭비)
+            const avatar = (p.customMode === 'draw' && p.customDataUrl) ? p.customDataUrl : null;
+            const avatarChanged = (avatar !== lastPublishedAvatar);
+            if (avatarChanged) payload.customDataUrl = avatar;
+            try {
+                await setDoc(playerRef(currentRoomId, window.appState.userId), payload, { merge: true });
+                if (avatarChanged) lastPublishedAvatar = avatar;
+                return true;
+            } catch (e) {
+                if (!o.quiet) reportCloudError('player', e);
+                return false;
+            }
+        };
+
+        window.removeMyPlayerFromCloud = async function() {
+            if (writesDisabled() || !currentRoomId || !db || !auth || !auth.currentUser) return;
+            try {
+                await deleteDoc(playerRef(currentRoomId, window.appState.userId));
             } catch (e) {}
         };
 
+        // 60초마다 하트비트: 가만히 서 있어도 3분 뒤 사라지지 않게 updatedAt을 갱신한다
+        setInterval(() => {
+            if (!currentRoomId || document.hidden) return;
+            if (typeof window.getMyPlayerCloudPayload !== 'function') return;
+            const p = window.getMyPlayerCloudPayload();
+            if (!p) return;   // 아직 광장에 입장하지 않음
+            window.syncMyPlayerToCloud(p, { quiet: true });
+        }, 60000);
+
+        // =========================================================
+        // 방 설정(테마·음악·가상친구) / 소원 / 채팅 쓰기
+        // =========================================================
         window.syncRoomStateToCloud = async function(partial) {
-            if (!window.appState.isFirebaseReady || !db) return;
+            if (writesDisabled()) return false;
+            if (!currentRoomId || !window.appState.isFirebaseReady || !db) return false;
             try {
-                await setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'roomConfig', 'main'), {
-                    ...partial,
-                    updatedAt: Date.now()
-                }, { merge: true });
-            } catch (e) {}
+                await setDoc(roomRef(currentRoomId), { ...partial, updatedAt: Date.now() }, { merge: true });
+                return true;
+            } catch (e) {
+                reportCloudError('config', e);
+                return false;
+            }
         };
 
         window.publishWishToCloud = async function(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, cardColor) {
-            if (!window.appState.isFirebaseReady || !db) return;
+            if (writesDisabled()) return false;
+            if (!currentRoomId || !window.appState.isFirebaseReady || !db) {
+                reportCloudError('wish');
+                return false;
+            }
+            const now = Date.now();
             try {
-                const now = Date.now();
-                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'wishes'), {
+                await addDoc(roomSubCol(currentRoomId, 'wishes'), {
                     clientWishId: wishId,
-                    author,
-                    text,
+                    author: String(author || '친구').slice(0, 10),
+                    text: String(text || '').slice(0, 80),
                     startX,
                     startY,
                     driftDir,
@@ -859,30 +1328,51 @@
                     swayFreq,
                     createdAt: now
                 });
-                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'tree_wishes'), {
+                await addDoc(roomSubCol(currentRoomId, 'tree_wishes'), {
                     wishId,
-                    author,
-                    text,
+                    author: String(author || '친구').slice(0, 10),
+                    text: String(text || '').slice(0, 80),
                     cardColor,
                     slotSeed: Math.random(),
                     createdAt: now
                 });
-            } catch (e) {}
+                return true;
+            } catch (e) {
+                reportCloudError('wish', e);
+                return false;
+            }
+        };
+
+        window.publishChatToCloud = async function(chatId, author, role, text, avatarInfo) {
+            if (writesDisabled()) return false;
+            if (!currentRoomId || !window.appState.isFirebaseReady || !db) {
+                reportCloudError('chat');
+                return false;
+            }
+            try {
+                await addDoc(roomSubCol(currentRoomId, 'chats'), {
+                    clientChatId: chatId,
+                    author: String(author || '친구').slice(0, 10),
+                    role: role === 'teacher' ? 'teacher' : 'student',
+                    text: String(text || '').slice(0, 120),
+                    avatarInfo: avatarInfo || null,
+                    createdAt: Date.now()
+                });
+                return true;
+            } catch (e) {
+                reportCloudError('chat', e);
+                return false;
+            }
         };
 
         // -------------------------------------------------------------
         // 소원 전체 삭제(🌳 소원초기화)
-        // 예전 구현은 화면 쪽 clearTreeWishes()가 window.treeWishes를 먼저 빈 배열로 만든 뒤
-        // 이 함수를 불렀고, 여기서는 그 빈 배열을 복사해서 돌았기 때문에 Firestore 문서가
-        // 단 한 개도 지워지지 않았다. 화면만 잠깐 비어 보이고, 새 소원을 올려 스냅샷이 다시
-        // 도착하는 순간 서버에 남아 있던 예전 소원이 전부 되살아났다.
-        // 이제는 메모리 목록이 아니라 서버에서 직접 읽어(tree_wishes + wishes 두 컬렉션)
-        // batch로 지우고, 남은 문서가 있는지 다시 읽어 확인한다.
+        // 서버 컬렉션 자체를 대상으로 batch 삭제하고, 남은 문서가 있는지 다시 확인한다.
         // -------------------------------------------------------------
         const WISH_COLLECTION_NAMES = ['tree_wishes', 'wishes'];
 
         async function wipeWishCollection(name) {
-            const colRef = collection(db, 'artifacts', appId, 'public', 'data', name);
+            const colRef = roomSubCol(currentRoomId, name);
             let deleted = 0;
             for (let round = 0; round < 4; round++) {
                 const snap = await getDocs(colRef);
@@ -896,37 +1386,34 @@
                     await batch.commit();
                     deleted += chunk.length;
                 }
-                // 커밋이 서버에 반영될 시간을 준 뒤 남은 문서를 다시 확인한다
                 await new Promise((r) => setTimeout(r, 150));
             }
             const left = await getDocs(colRef);
             return { deleted, remaining: left.size };
         }
 
-        // 남아 있는 소원을 서버 기준으로 다시 그린다(초기화가 일부 실패했을 때 화면을 진실에 맞춤)
         window.reloadTreeWishesFromServer = async function() {
-            if (!db) return;
+            if (!currentRoomId || !db) return;
             try {
-                const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'tree_wishes'));
+                const q = query(roomSubCol(currentRoomId, 'tree_wishes'), orderBy('createdAt', 'desc'), limit(SUB_LIMITS.tree_wishes));
+                const snap = await getDocs(q);
                 const list = [];
                 snap.forEach((d) => { list.push({ docId: d.id, ...d.data() }); });
                 list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
                 window.treeWishes = list;
-                if (typeof window.rebuild3DTreeOrnaments === 'function') window.rebuild3DTreeOrnaments();
             } catch (e) {}
         };
 
-        // 기존 이름(clearCloudTreeWishes)은 다른 곳에서 부를 수 있으므로 그대로 남겨 둔다
         window.clearCloudTreeWishes = window.clearCloudWishes = async function() {
-            if (!db || !window.appState.isFirebaseReady) {
+            if (writesDisabled()) {
+                return { ok: false, reason: 'offline', total: 0, remaining: 0, error: null, treeDeleted: 0, lanternDeleted: 0 };
+            }
+            if (!currentRoomId || !db || !window.appState.isFirebaseReady) {
                 return { ok: false, reason: 'offline', total: 0, remaining: 0, error: null, treeDeleted: 0, lanternDeleted: 0 };
             }
             let total = 0;
             let remaining = 0;
             let error = null;
-            // 컬렉션별 삭제 수를 따로 센다.
-            // 소원 하나를 올리면 나무 쪽(tree_wishes)과 하늘 풍등 쪽(wishes)에 1건씩 함께 저장되므로,
-            // 두 수를 더한 total은 사용자가 센 소원 개수의 2배가 된다. 화면 안내에는 나무 소원 수를 쓴다.
             const deletedByCollection = {};
             const remainingByCollection = {};
             for (const name of WISH_COLLECTION_NAMES) {
@@ -939,15 +1426,15 @@
                     total += r.deleted;
                     remaining += r.remaining;
                 } catch (e) {
-                    // 한 컬렉션이 실패해도 다른 컬렉션 삭제는 계속 진행한다
-                    error = (e && e.code) ? String(e.code) : String(e && e.message || e);
+                    error = errorCode(e);
                     try {
-                        const left = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', name));
+                        const left = await getDocs(roomSubCol(currentRoomId, name));
                         remainingByCollection[name] = left.size;
                         remaining += left.size;
                     } catch (e2) {}
                 }
             }
+            if (error) reportCloudError('wipe', error);
             return {
                 ok: !error && remaining === 0,
                 total,
@@ -961,35 +1448,46 @@
             };
         };
 
-        window.publishChatToCloud = async function(chatId, author, role, text, avatarInfo) {
-            if (!window.appState.isFirebaseReady || !db) return;
-            try {
-                await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'chats'), {
-                    clientChatId: chatId,
-                    author,
-                    role,
-                    text,
-                    avatarInfo: avatarInfo || null,
-                    createdAt: Date.now()
-                });
-            } catch (e) {}
-        };
-
-        initFirebaseSync();
+        init();
     </script>
 
     <!-- ========================================================= -->
-    <!-- 통합 렌더링 엔진: 1번(2.5D PNG 원근무대) + 2번(3D 파노라마무대) + 3번(입장 썸네일) -->
+    <!-- 통합 렌더링 엔진: 2.5D PNG 원근무대 + 입장 썸네일 -->
     <!-- ========================================================= -->
     <script>
+        // 구형 기기(iOS 15 이하 · 오래된 학교 태블릿)에는 CanvasRenderingContext2D.roundRect가 없다.
+        // 없으면 첫 프레임에서 예외가 나 광장이 멈추므로, 둥근 사각형을 직접 그리는 폴리필을 먼저 넣는다.
+        (function ensureRoundRect() {
+            const proto = (window.CanvasRenderingContext2D || {}).prototype;
+            if (!proto || typeof proto.roundRect === 'function') return;
+            proto.roundRect = function (x, y, w, h, r) {
+                let radius = r;
+                if (Array.isArray(radius)) radius = radius[0] || 0;
+                radius = Math.max(0, Math.min(Number(radius) || 0, Math.abs(w) / 2, Math.abs(h) / 2));
+                const right = x + w, bottom = y + h;
+                this.moveTo(x + radius, y);
+                this.lineTo(right - radius, y);
+                this.quadraticCurveTo(right, y, right, y + radius);
+                this.lineTo(right, bottom - radius);
+                this.quadraticCurveTo(right, bottom, right - radius, bottom);
+                this.lineTo(x + radius, bottom);
+                this.quadraticCurveTo(x, bottom, x, bottom - radius);
+                this.lineTo(x, y + radius);
+                this.quadraticCurveTo(x, y, x + radius, y);
+                return this;
+            };
+        })();
+
         window.appState = window.appState || {
             userId: 'user_' + Math.random().toString(36).substring(2, 10),
             userName: '',
             role: 'teacher',
+            roomId: null,
+            roomTitle: '',
+            isTeacherAuthed: false,
             customMode: 'preset',
             preset: { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' },
             customDataUrl: null,
-            renderMode: '2.5d',
             theme: 'christmas',
             bgm: 'xmas',
             bgmSeq: 0,
@@ -1213,7 +1711,7 @@
             Object.keys(THEME_IMAGE_FILES).forEach((key) => ensureThemeImage(key));
         }, 2500);
 
-        // 테마를 화면 전체(입장 썸네일 · 2.5D 무대 · 3D 무대)에 반영한다.
+        // 테마를 화면 전체(입장 썸네일 · 2.5D 무대)에 반영한다.
         // 강사 설정 변경과 Firestore 실시간 수신이 모두 이 함수를 거친다.
         function applyThemeToScreen(theme) {
             const nextTheme = THEME_IMAGE_FILES[theme] ? theme : 'christmas';
@@ -1227,34 +1725,25 @@
             // 새 배경 PNG가 준비되는 즉시 다시 그린다 (이미 불러온 테마면 바로)
             ensureThemeImage(nextTheme, () => {
                 if (window.appState.theme !== nextTheme) return;
-                if (window.appState.renderMode !== '3d' && world2DCanvas && typeof draw2DSceneFrame === 'function') {
+                if (world2DCanvas && typeof draw2DSceneFrame === 'function') {
                     draw2DSceneFrame(performance.now(), 0.016);
                 }
             });
 
-            // 테마가 실제로 바뀐 경우에만 캐릭터 위치 보정과 3D 무대 재구성을 한다
+            // 테마가 실제로 바뀐 경우에만 캐릭터 위치를 보정한다
             if (!themeChanged) return;
 
             // 걷기 구역이 테마마다 달라서 캐릭터가 배경 밖(호수·바위·건물)에 서 있지 않게 보정
             try {
                 clampCharactersIntoWalkZones(nextTheme);
             } catch (e) {}
-
-            if (window.appState.renderMode === '3d' && typeof rebuild3DEnvironment === 'function') {
-                rebuild3DEnvironment(nextTheme);
-                if (typeof rebuild3DTreeOrnaments === 'function') rebuild3DTreeOrnaments();
-            }
         }
 
-        // 방 설정 한 묶음(무대방식·테마·배경음악·가상친구)을 화면에 적용한다.
+        // 방 설정 한 묶음(테마·배경음악·가상친구)을 화면에 적용한다.
         function applyRoomConfig(cfg) {
             if (!cfg) return;
 
-            if (cfg.renderMode && cfg.renderMode !== window.appState.renderMode) {
-                const rSel = document.getElementById('render-mode-select');
-                if (rSel) rSel.value = cfg.renderMode;
-                if (typeof applyRenderModeSwitch === 'function') applyRenderModeSwitch(cfg.renderMode);
-            }
+            if (cfg.title) window.appState.roomTitle = String(cfg.title).slice(0, 40);
 
             if (cfg.theme && THEME_IMAGE_FILES[cfg.theme]) {
                 applyThemeToScreen(cfg.theme);
@@ -1272,10 +1761,8 @@
                 window.appState.showAiFriends = cfg.showAiFriends;
                 if (typeof updateAiButtonUI === 'function') updateAiButtonUI();
                 if (typeof updateParticipantCount === 'function') updateParticipantCount();
-                aiFriends.forEach(ai => {
-                    if (ai.meshGroup) ai.meshGroup.visible = window.appState.showAiFriends;
-                });
             }
+            updateRoomBadges();
         }
         window.applyRoomConfig = applyRoomConfig;
         window.applyThemeToScreen = applyThemeToScreen;
@@ -1294,6 +1781,12 @@
                 charBg.style.display = 'block';
                 charBg.src = url;
             }
+            // 수업 방 화면 배경도 같은 테마로
+            const roomBg = document.getElementById('room-bg-img');
+            if (roomBg) {
+                roomBg.style.display = 'block';
+                roomBg.src = url;
+            }
         }
 
         const PASTEL_RAINBOW = [
@@ -1310,25 +1803,577 @@
             return PASTEL_RAINBOW[Math.floor(Math.random() * PASTEL_RAINBOW.length)];
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
-            const params = new URLSearchParams(window.location.search);
-            const modeParam = params.get('mode') || params.get('role');
-            if (modeParam === 'student') {
-                window.appState.role = 'student';
-                const hero = document.getElementById('login-hero-icon');
-                const sub = document.getElementById('login-subtitle');
-                const lbl = document.getElementById('login-name-label');
-                const inp = document.getElementById('username-input');
-                if (hero) hero.textContent = '🎄';
-                if (sub) sub.innerHTML = '나만의 캐릭터로 광장을 거닐며<br>하늘과 나무에 소원을 걸어보세요';
-                if (lbl) lbl.textContent = '내 이름 (닉네임)';
-                if (inp) inp.placeholder = '여기에 이름을 입력하세요';
-            } else {
-                window.appState.role = 'teacher';
+        // =========================================================
+        // 0. 수업 방(rooms/{roomId}) 게이트 — 강사 비밀번호 · 학생 QR
+        //   · 기본 주소로 들어오면  수업 만들기 / 수업 코드로 들어가기 화면이 먼저 나온다.
+        //     (예전에는 ?mode=student 가 없으면 누구나 강사 패널을 볼 수 있었다)
+        //   · 학생은 선생님이 보여주는 QR(?room=…&mode=student)로 바로 이름·캐릭터 화면에 들어온다.
+        // =========================================================
+        const ROOM_CODE_RE = /^[a-z0-9][a-z0-9-]{1,23}$/;
+        const RECENT_ROOMS_KEY = 'wish-rooms-v1';        // 최근 수업 + 이 기기에서 인증한 시각
+        const STUDENT_LAST_KEY = 'wish-last-student-v1'; // 마지막으로 학생으로 들어간 수업
+        const TEACHER_AUTH_TTL_MS = 2 * 60 * 60 * 1000;  // 같은 기기에서 2시간은 비밀번호 없이 재입장
+
+        let roomGateBusy = false;
+        let bootStarted = false;
+
+        function normalizeRoomCode(raw) {
+            return String(raw || '').trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '').slice(0, 24);
+        }
+
+        function generateRoomCode() {
+            const d = new Date();
+            const md = String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0');
+            const suffix = Math.random().toString(36).slice(2, 5);
+            const el = document.getElementById('room-code-input');
+            if (el) el.value = md + '-' + suffix;
+        }
+
+        function readJson(key, fallback) {
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw) return fallback;
+                const v = JSON.parse(raw);
+                return (v && typeof v === 'object') ? v : fallback;
+            } catch (e) { return fallback; }
+        }
+        function writeJson(key, value) {
+            try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {}
+        }
+
+        function getRoomBook() {
+            const b = readJson(RECENT_ROOMS_KEY, null) || {};
+            if (!Array.isArray(b.rooms)) b.rooms = [];
+            if (!b.auth || typeof b.auth !== 'object') b.auth = {};
+            return b;
+        }
+        function rememberTeacherRoom(roomId, title) {
+            const b = getRoomBook();
+            b.rooms = b.rooms.filter(r => r && r.roomId !== roomId);
+            b.rooms.unshift({ roomId: roomId, title: title || roomId, at: Date.now() });
+            b.rooms = b.rooms.slice(0, 6);
+            writeJson(RECENT_ROOMS_KEY, b);
+        }
+        function forgetTeacherRoom(roomId) {
+            const b = getRoomBook();
+            b.rooms = b.rooms.filter(r => r && r.roomId !== roomId);
+            delete b.auth[roomId];
+            writeJson(RECENT_ROOMS_KEY, b);
+        }
+        function markTeacherAuth(roomId) {
+            const b = getRoomBook();
+            b.auth[roomId] = Date.now();
+            writeJson(RECENT_ROOMS_KEY, b);
+        }
+        // 2시간 안에 이 기기에서 인증한 수업 (새로고침·앱 재실행 때 비밀번호 없이 복귀)
+        function getFreshTeacherRoom() {
+            const b = getRoomBook();
+            const now = Date.now();
+            for (const r of b.rooms) {
+                if (!r || !r.roomId) continue;
+                if (now - (b.auth[r.roomId] || 0) < TEACHER_AUTH_TTL_MS) return r;
             }
+            return null;
+        }
+        function markStudentRoom(roomId) {
+            writeJson(STUDENT_LAST_KEY, { roomId: roomId, at: Date.now() });
+        }
+        function getLastStudentRoom() {
+            const s = readJson(STUDENT_LAST_KEY, null);
+            if (!s || !s.roomId) return '';
+            if (Date.now() - (s.at || 0) > WISH_SESSION_TTL_MS) return '';
+            return normalizeRoomCode(s.roomId);
+        }
+
+        // ---------------------------------------------------------
+        // 수업 방 화면
+        // ---------------------------------------------------------
+        function setRoomGateStatus(text, isError) {
+            const el = document.getElementById('room-gate-status');
+            if (!el) return;
+            if (!text) {
+                el.textContent = '';
+                el.classList.add('hidden');
+                return;
+            }
+            el.textContent = text;
+            el.classList.remove('hidden');
+            el.className = 'text-xs text-center font-bold leading-relaxed ' + (isError ? 'text-rose-300' : 'text-amber-200');
+        }
+        window.setRoomGateStatus = setRoomGateStatus;
+
+        function roomGateError(msg) {
+            setRoomGateStatus(msg, true);
+            if (typeof showToast === 'function') showToast('⚠️ ' + msg, 4200);
+        }
+
+        function toggleRoomPanel(which, forceOpen) {
+            const createPanel = document.getElementById('room-create-panel');
+            const joinPanel = document.getElementById('room-join-panel');
+            if (!createPanel || !joinPanel) return;
+            const createOpen = which === 'create' && (forceOpen || createPanel.classList.contains('hidden'));
+            const joinOpen = which === 'join' && (forceOpen || joinPanel.classList.contains('hidden'));
+            createPanel.classList.toggle('hidden', !createOpen);
+            joinPanel.classList.toggle('hidden', !joinOpen);
+            if (createOpen) {
+                const el = document.getElementById('room-title-input');
+                if (el) setTimeout(() => el.focus(), 60);
+            } else if (joinOpen) {
+                const codeEl = document.getElementById('room-join-code');
+                const pwEl = document.getElementById('room-join-pw');
+                setTimeout(() => {
+                    if (codeEl && !codeEl.value) codeEl.focus();
+                    else if (pwEl) pwEl.focus();
+                }, 60);
+            }
+        }
+
+        function renderRoomRecentList() {
+            const wrap = document.getElementById('room-recent-wrap');
+            const list = document.getElementById('room-recent-list');
+            if (!wrap || !list) return;
+            const b = getRoomBook();
+            const now = Date.now();
+            while (list.firstChild) list.removeChild(list.firstChild);
+            if (!b.rooms.length) {
+                wrap.classList.add('hidden');
+                return;
+            }
+            wrap.classList.remove('hidden');
+            b.rooms.forEach((r) => {
+                if (!r || !r.roomId) return;
+                const fresh = (now - (b.auth[r.roomId] || 0)) < TEACHER_AUTH_TTL_MS;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-left active:scale-[0.99] transition-all';
+
+                const left = document.createElement('span');
+                left.className = 'min-w-0 block';
+                const titleEl = document.createElement('span');
+                titleEl.className = 'block text-sm font-extrabold text-white truncate';
+                titleEl.textContent = r.title || r.roomId;
+                const codeEl = document.createElement('span');
+                codeEl.className = 'block text-[11px] text-slate-400 truncate';
+                codeEl.textContent = '코드 ' + r.roomId + (fresh ? ' · 비밀번호 없이 바로 입장' : '');
+                left.appendChild(titleEl);
+                left.appendChild(codeEl);
+
+                const right = document.createElement('span');
+                right.className = 'text-amber-300 font-extrabold text-xs shrink-0';
+                right.textContent = fresh ? '바로 입장 →' : '비밀번호 →';
+
+                btn.appendChild(left);
+                btn.appendChild(right);
+                btn.addEventListener('click', () => {
+                    if (fresh) enterRoomAsTeacher(r.roomId, { title: r.title });
+                    else prefillTeacherJoin(r.roomId);
+                });
+                list.appendChild(btn);
+            });
+        }
+
+        function prefillTeacherJoin(roomId) {
+            toggleRoomPanel('join', true);
+            const codeEl = document.getElementById('room-join-code');
+            if (codeEl) codeEl.value = roomId;
+            const pwEl = document.getElementById('room-join-pw');
+            if (pwEl) { pwEl.value = ''; setTimeout(() => pwEl.focus(), 80); }
+        }
+
+        function renderSoloButton() {
+            const online = !!window.__cloudOnline;
+            const existing = document.getElementById('room-solo-btn');
+            if (online) {
+                if (existing) existing.remove();
+                return;
+            }
+            if (existing) return;
+            const statusEl = document.getElementById('room-gate-status');
+            if (!statusEl || !statusEl.parentNode) return;
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.id = 'room-solo-btn';
+            btn.className = 'w-full py-2.5 rounded-2xl bg-slate-800/90 hover:bg-slate-700 border border-amber-400/40 text-amber-200 font-extrabold text-sm';
+            btn.textContent = '📴 서버 없이 혼자 체험하기';
+            btn.addEventListener('click', startLocalSolo);
+            statusEl.parentNode.insertBefore(btn, statusEl.nextSibling);
+        }
+
+        function showRoomGate(focusPanel) {
+            const gate = document.getElementById('step-room');
+            if (!gate) return;
+            ['step-login', 'step-character', 'step-world'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            gate.classList.remove('hidden');
+            renderRoomRecentList();
+            const online = !!window.__cloudOnline;
+            if (!online) {
+                setRoomGateStatus('서버에 연결하지 못했어요. 잠시 뒤 다시 시도하거나, 혼자 체험으로 화면을 확인할 수 있어요.', true);
+            } else {
+                setRoomGateStatus('');
+            }
+            renderSoloButton();
+            if (focusPanel) toggleRoomPanel(focusPanel, true);
+            if (typeof stopBgm === 'function') stopBgm();
+            if (typeof stopWorldLoop === 'function') stopWorldLoop();
+            checkOrientationGuard();
+        }
+
+        function hideRoomGate() {
+            const gate = document.getElementById('step-room');
+            if (gate) gate.classList.add('hidden');
+        }
+
+        function updateRoomBadges() {
+            const title = window.appState.roomTitle || window.appState.roomId || '';
+            const badge = document.getElementById('login-room-badge');
+            const nameEl = document.getElementById('login-room-name');
+            if (badge && nameEl) {
+                if (title) {
+                    nameEl.textContent = title + (window.appState.role === 'teacher' ? ' · 선생님' : '');
+                    badge.classList.remove('hidden');
+                } else {
+                    badge.classList.add('hidden');
+                }
+            }
+            const qrLabel = document.getElementById('qr-room-label');
+            if (qrLabel) {
+                qrLabel.textContent = '🏫 ' + (title || '수업') + (window.appState.roomId ? ' · 코드 ' + window.appState.roomId : '');
+            }
+            if (title) document.title = title + ' · 크리스마스 소원 나무';
+        }
+
+        // 이름 입력(입장) 화면으로 — 학생/선생님 문구를 바꿔 보여준다
+        function goToNameStep(role) {
+            const isStudent = role === 'student';
+            window.appState.role = isStudent ? 'student' : 'teacher';
+            const hero = document.getElementById('login-hero-icon');
+            const sub = document.getElementById('login-subtitle');
+            const lbl = document.getElementById('login-name-label');
+            const inp = document.getElementById('username-input');
+            if (hero) hero.textContent = '🎄';
+            if (sub) {
+                sub.innerHTML = isStudent
+                    ? '내 이름을 적고 나만의 캐릭터를 만들어<br>소원 광장으로 들어가요'
+                    : '선생님 이름을 적고<br>우리 반 소원 광장을 열어요';
+            }
+            if (lbl) lbl.textContent = isStudent ? '내 이름 (닉네임)' : '선생님 이름 (닉네임)';
+            if (inp) inp.placeholder = isStudent ? '여기에 이름을 입력하세요' : '예: 산타선생님';
+
+            const switchBtn = document.getElementById('login-switch-room-btn');
+            if (switchBtn) switchBtn.classList.toggle('hidden', isStudent);
+            const teacherLink = document.getElementById('login-teacher-link');
+            if (teacherLink) teacherLink.classList.toggle('hidden', !isStudent);
+
+            hideRoomGate();
+            document.getElementById('step-character').classList.add('hidden');
+            document.getElementById('step-world').classList.add('hidden');
+            document.getElementById('step-login').classList.remove('hidden');
+            updateRoomBadges();
+            checkOrientationGuard();
+        }
+
+        // ---------------------------------------------------------
+        // 수업 만들기 / 강사 입장
+        // ---------------------------------------------------------
+        async function handleCreateRoom() {
+            if (roomGateBusy) return;
+            const titleEl = document.getElementById('room-title-input');
+            const codeEl = document.getElementById('room-code-input');
+            const pwEl = document.getElementById('room-pw-input');
+            const pw2El = document.getElementById('room-pw2-input');
+            const title = (titleEl ? titleEl.value : '').trim();
+            const code = normalizeRoomCode(codeEl ? codeEl.value : '');
+            const pw = pwEl ? pwEl.value : '';
+            const pw2 = pw2El ? pw2El.value : '';
+
+            if (!title) return roomGateError('수업 이름을 적어 주세요.');
+            if (!ROOM_CODE_RE.test(code)) return roomGateError('수업 코드는 영문 소문자·숫자·- 로 2~24자예요. (예: 1205-a)');
+            if (pw.length < 6) return roomGateError('강사 비밀번호는 6자 이상으로 정해 주세요.');
+            if (pw !== pw2) return roomGateError('비밀번호 확인이 서로 달라요. 다시 적어 주세요.');
+            if (!window.wishCloud) return roomGateError('서버 연결 모듈을 불러오지 못했어요. 새로고침해 주세요.');
+
+            roomGateBusy = true;
+            setRoomGateStatus('수업 방을 만드는 중...');
+            if (pwEl) pwEl.value = '';
+            if (pw2El) pw2El.value = '';
+            try {
+                const res = await window.wishCloud.createRoom({
+                    roomId: code,
+                    title: title,
+                    password: pw,
+                    theme: window.appState.theme || 'christmas',
+                    bgm: window.appState.bgm || 'xmas',
+                    showAiFriends: true
+                });
+                if (!res || !res.ok) {
+                    roomGateError((res && res.message) || '수업 방을 만들지 못했어요.');
+                    return;
+                }
+                setRoomGateStatus('');
+                if (codeEl) codeEl.value = '';
+                if (titleEl) titleEl.value = '';
+                await enterRoomAsTeacher(code, { title: title, data: res.data });
+                if (typeof showToast === 'function') showToast('🎉 수업 방을 만들었어요. 학생에게 QR을 보여 주세요!', 4200);
+            } finally {
+                roomGateBusy = false;
+            }
+        }
+
+        async function handleTeacherJoin() {
+            if (roomGateBusy) return;
+            const codeEl = document.getElementById('room-join-code');
+            const pwEl = document.getElementById('room-join-pw');
+            const code = normalizeRoomCode(codeEl ? codeEl.value : '');
+            const pw = pwEl ? pwEl.value : '';
+            if (!ROOM_CODE_RE.test(code)) return roomGateError('수업 코드를 다시 확인해 주세요. (예: 1205-a)');
+            if (!pw) return roomGateError('강사 비밀번호를 적어 주세요.');
+            if (!window.wishCloud) return roomGateError('서버 연결 모듈을 불러오지 못했어요. 새로고침해 주세요.');
+
+            roomGateBusy = true;
+            setRoomGateStatus('수업 코드와 비밀번호를 확인하는 중...');
+            try {
+                const res = await window.wishCloud.verifyAndJoinRoom(code, pw);
+                if (pwEl) pwEl.value = '';
+                if (!res || !res.ok) {
+                    roomGateError((res && res.message) || '수업에 들어가지 못했어요.');
+                    return;
+                }
+                setRoomGateStatus('');
+                await enterRoomAsTeacher(code, { title: res.data && res.data.title, data: res.data });
+                if (res.claimWarning && typeof showToast === 'function') showToast('⚠️ ' + res.claimWarning, 6000);
+            } finally {
+                roomGateBusy = false;
+            }
+        }
+
+        function isTeacherOfRoom(data) {
+            if (!data) return false;
+            const uid = window.appState.userId;
+            const list = Array.isArray(data.teacherUids) ? data.teacherUids : [];
+            return data.ownerUid === uid || list.indexOf(uid) >= 0;
+        }
+
+        async function enterRoomAsTeacher(roomId, opts) {
+            const o = opts || {};
+            const cloud = window.wishCloud;
+            let data = o.data || null;
+
+            if (!data && cloud && window.__cloudOnline) {
+                const res = await cloud.getRoom(roomId);
+                if (!res || !res.ok) {
+                    forgetTeacherRoom(roomId);
+                    showRoomGate();
+                    roomGateError(res && res.reason === 'missing'
+                        ? '그 수업을 찾지 못했어요. 수업 코드를 확인해 주세요.'
+                        : '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+                    return;
+                }
+                data = res.data;
+            }
+            if (!data && !window.__cloudOnline && o.trustLocal) {
+                // 서버가 잠깐 안 붙어도 이미 인증한 기기면 화면은 열어 준다 (소원·설정 저장은 실패 토스트로 안내)
+                data = { title: o.title || roomId, ownerUid: window.appState.userId, teacherUids: [window.appState.userId] };
+            }
+            if (!data) {
+                showRoomGate();
+                roomGateError('수업 정보를 불러오지 못했어요.');
+                return;
+            }
+            if (!isTeacherOfRoom(data)) {
+                // 이 기기는 강사 기기로 등록되어 있지 않다 → 비밀번호를 다시 받는다
+                forgetTeacherRoom(roomId);
+                showRoomGate();
+                prefillTeacherJoin(roomId);
+                setRoomGateStatus('이 기기에서는 다시 강사 비밀번호를 넣어 주세요.', true);
+                return;
+            }
+
+            window.appState.role = 'teacher';
+            window.appState.isTeacherAuthed = true;
+            window.appState.roomId = roomId;
+            window.appState.roomTitle = (data && data.title) ? String(data.title).slice(0, 40) : roomId;
+            window.__soloMode = false;
+            rememberTeacherRoom(roomId, window.appState.roomTitle);
+            markTeacherAuth(roomId);
+            if (typeof applyRoomConfig === 'function') applyRoomConfig(data);
+
+            hideRoomGate();
+            let opened = null;
+            if (cloud) {
+                try { opened = await cloud.openRoom(roomId); } catch (e) { opened = null; }
+            }
+            if (opened && opened.data && typeof applyRoomConfig === 'function') applyRoomConfig(opened.data);
+
+            goToNameStep('teacher');
+            if (!restoreSessionIfPossible()) {
+                if (typeof showToast === 'function' && !o.silent) {
+                    showToast('🏫 「' + window.appState.roomTitle + '」 수업 방이에요. 이름을 적고 들어가세요.', 3600);
+                }
+            }
+        }
+
+        async function startStudentSession(roomId, opts) {
+            const o = opts || {};
+            const cloud = window.wishCloud;
+            let data = null;
+
+            if (cloud && window.__cloudOnline) {
+                const res = await cloud.getRoom(roomId);
+                if (!res || !res.ok) {
+                    showRoomGate();
+                    roomGateError(res && res.reason === 'missing'
+                        ? '그 수업을 찾지 못했어요. 선생님이 보여준 QR로 다시 들어와 주세요.'
+                        : '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+                    return;
+                }
+                data = res.data;
+            }
+
+            window.appState.role = 'student';
+            window.appState.isTeacherAuthed = false;
+            window.appState.roomId = roomId;
+            window.appState.roomTitle = (data && data.title) ? String(data.title).slice(0, 40) : roomId;
+            window.__soloMode = false;
+            markStudentRoom(roomId);
+            if (data && typeof applyRoomConfig === 'function') applyRoomConfig(data);
+
+            hideRoomGate();
+            let opened = null;
+            if (cloud) {
+                try { opened = await cloud.openRoom(roomId); } catch (e) { opened = null; }
+            }
+            if (opened && opened.data && typeof applyRoomConfig === 'function') applyRoomConfig(opened.data);
+
+            goToNameStep('student');
+            if (!window.__cloudOnline && typeof showToast === 'function') {
+                showToast('📴 서버에 연결하지 못했어요. 소원·채팅이 저장되지 않을 수 있어요.', 5200);
+            }
+            if (!restoreSessionIfPossible()) {
+                if (typeof showToast === 'function' && o.remindInstall !== false) {
+                    showToast('🏫 「' + window.appState.roomTitle + '」 수업이에요. 홈 화면에 추가하면 다음부터 바로 들어와요.', 4500);
+                }
+            }
+        }
+
+        function switchToTeacherGate() {
+            try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+            clearSessionState();
+            window.appState.role = 'teacher';
+            window.appState.isTeacherAuthed = false;
+            showRoomGate();
+        }
+
+        // 서버에 못 붙었을 때: 화면·캐릭터만 확인하는 연습 모드
+        function startLocalSolo() {
+            window.__soloMode = true;
+            window.appState.role = 'teacher';
+            window.appState.isTeacherAuthed = true;
+            window.appState.roomId = 'local';
+            window.appState.roomTitle = '혼자 체험';
+            goToNameStep('teacher');
+            if (typeof showToast === 'function') showToast('📴 서버 없이 화면만 보는 연습 모드예요. 소원·채팅은 저장되지 않아요.', 5200);
+        }
+
+        function notifyCloudError(kind) {
+            if (window.__soloMode) return;
+            const now = Date.now();
+            const key = kind || 'cloud';
+            if (now - (notifyCloudError._at[key] || 0) < 20000) return;   // 20초에 한 번만
+            notifyCloudError._at[key] = now;
+            const msg = key === 'wish' ? '⚠️ 소원을 서버에 저장하지 못했어요. 연결을 확인해 주세요.'
+                : key === 'chat' ? '⚠️ 채팅을 서버에 보내지 못했어요. 연결을 확인해 주세요.'
+                : key === 'wipe' ? '⚠️ 소원을 지우지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.'
+                : key === 'config' ? '⚠️ 수업 설정을 서버에 저장하지 못했어요.'
+                : key === 'player' ? '⚠️ 내 캐릭터 위치를 서버에 보내지 못했어요.'
+                : '⚠️ 서버 연결이 잠시 끊겼어요. 자동으로 다시 연결할게요.';
+            if (typeof showToast === 'function') showToast(msg, 5200);
+        }
+        notifyCloudError._at = {};
+        window.notifyCloudError = notifyCloudError;
+
+        // ---------------------------------------------------------
+        // 시작 화면 결정 (주소 파라미터 → 저장된 세션 → 수업 방 화면)
+        // ---------------------------------------------------------
+        async function bootApp() {
+            if (bootStarted) return;
+            bootStarted = true;
             updateLoginThumbnail(window.appState.theme);
-            renderPresetPreview();
-        });
+            try { renderPresetPreview(); } catch (e) {}
+
+            const cloud = window.wishCloud;
+            let online = false;
+            if (cloud && typeof cloud.ready === 'function') {
+                try { online = await cloud.ready(); } catch (e) { online = false; }
+            }
+            window.__cloudOnline = !!online;
+            if (!online) {
+                setSyncStatus('<span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> 단독 체험 모드 (서버 연결 없이 화면만)');
+            }
+
+            const params = new URLSearchParams(window.location.search);
+            const modeParam = (params.get('mode') || params.get('role') || '').toLowerCase();
+            const roomParam = normalizeRoomCode(params.get('room') || '');
+
+            // 1) 학생 QR 링크
+            if (modeParam === 'student') {
+                const target = roomParam || getLastStudentRoom();
+                if (!target) {
+                    showRoomGate();
+                    setRoomGateStatus('학생 입장 주소에 수업 코드가 없어요. 선생님이 보여준 QR로 다시 들어와 주세요.', true);
+                    return;
+                }
+                await startStudentSession(target);
+                return;
+            }
+
+            // 2) 수업 코드만 있는 주소 → 그 수업의 선생님으로 들어가는 화면
+            if (roomParam) {
+                showRoomGate();
+                prefillTeacherJoin(roomParam);
+                return;
+            }
+
+            if (modeParam === 'teacher') {
+                showRoomGate();
+                return;
+            }
+
+            // 3) 주소에 아무것도 없을 때: 마지막 학생 세션 → 2시간 안에 인증한 선생님 수업 순서로 복원
+            //    (홈 화면에 추가한 앱은 start_url 때문에 ?room=·?mode=student 가 사라질 수 있다)
+            const lastStudent = getLastStudentRoom();
+            if (lastStudent) {
+                await startStudentSession(lastStudent, { remindInstall: false });
+                return;
+            }
+            const teacherRoom = getFreshTeacherRoom();
+            if (teacherRoom) {
+                await enterRoomAsTeacher(teacherRoom.roomId, { title: teacherRoom.title, silent: true, trustLocal: true });
+                return;
+            }
+
+            showRoomGate();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => { bootApp(); });
+
+        // 서버가 늦게 붙었을 때: 수업 방 화면이 떠 있으면 다시 연결을 시도하고 상태를 갱신
+        window.onCloudReady = function () {
+            window.__cloudOnline = true;
+            setSyncStatus('<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> 실시간 광장 서버 연결 완료');
+            const gate = document.getElementById('step-room');
+            if (gate && !gate.classList.contains('hidden')) {
+                setRoomGateStatus('');
+                const solo = document.getElementById('room-solo-btn');
+                if (solo) solo.remove();
+            }
+            // 광장에 들어와 있는데 연결이 늦게 붙은 경우 지금 방으로 구독을 시작한다
+            if (window.appState.roomId && window.appState.roomId !== 'local' && window.wishCloud && !window.wishCloud.getRoomId()) {
+                window.wishCloud.openRoom(window.appState.roomId);
+            }
+        };
 
         // =========================================================
         // 1A. 새로고침해도 일정 시간(2시간)은 광장으로 바로 복귀
@@ -1363,8 +2408,10 @@
                 if (!force && now - lastSessionSaveAt < 15000) return;  // 15초에 한 번만 기록
                 lastSessionSaveAt = now;
                 const data = {
-                    v: 1,
+                    v: 2,
                     stage: inWorld ? 'world' : 'character',
+                    roomId: window.appState.roomId,
+                    roomTitle: window.appState.roomTitle,
                     name: window.appState.userName,
                     role: window.appState.role,
                     customMode: window.appState.customMode === 'draw' ? 'draw' : 'preset',
@@ -1394,7 +2441,7 @@
             try { localStorage.removeItem(WISH_SESSION_KEY); } catch (e) {}
         }
 
-        // 저장해 둔 입장 상태로 바로 복귀한다 (2시간 안에 새로고침된 경우만)
+        // 저장해 둔 입장 상태로 바로 복귀한다 (같은 수업·2시간 안에 새로고침된 경우만)
         function restoreSessionIfPossible() {
             const s = readWishSession();
             if (!s || !s.name) return false;
@@ -1403,7 +2450,9 @@
                 clearSessionState();
                 return false;
             }
-            if (s.role !== window.appState.role) return false;   // 학생/선생님 링크가 다르면 새로 시작
+            if (s.role !== window.appState.role) return false;        // 학생/선생님 링크가 다르면 새로 시작
+            // 다른 수업의 기록은 이 수업에 쓰지 않는다 (반이 바뀌면 이름부터 새로)
+            if ((s.roomId || '') !== (window.appState.roomId || '')) return false;
 
             window.appState.userName = s.name;
             window.appState.customMode = s.customMode === 'draw' ? 'draw' : 'preset';
@@ -1442,13 +2491,6 @@
             if (typeof showToast === 'function') showToast('🌟 광장으로 돌아왔어요', 2200);
             return true;
         }
-
-        // 앞의 화면 설정(학생/선생님 링크)이 끝난 뒤에 복귀를 시도한다
-        window.addEventListener('DOMContentLoaded', () => {
-            setTimeout(() => {
-                try { restoreSessionIfPossible(); } catch (e) {}
-            }, 0);
-        });
 
         // 광장에 머무는 동안 마지막 활동 시각을 계속 갱신해 둔다 (1분마다)
         setInterval(() => {
@@ -1771,11 +2813,21 @@
             pauseBgmWhileHidden();
             stopWorldLoop();
             saveSessionState(true);
+            // 내 캐릭터 문서를 정리해 본 사람이 영원히 서 있지 않게 한다
+            // (다시 돌아오면 입장 버튼/복귀 때 새로 만든다)
+            if (isInWorldView() && typeof window.removeMyPlayerFromCloud === 'function') {
+                window.removeMyPlayerFromCloud();
+            }
         });
         // 뒤로 가기로 되살아난 경우(bfcache)까지 포함해 복귀 시 재생·루프 재개
         window.addEventListener('pageshow', () => {
             resumeBgmFromHidden();
             startWorldLoopIfVisible();
+            // pagehide에서 지운 내 캐릭터를 되살린다
+            if (isInWorldView() && typeof window.syncMyPlayerToCloud === 'function' && typeof getMyPlayerCloudPayload === 'function') {
+                const payload = getMyPlayerCloudPayload();
+                if (payload) window.syncMyPlayerToCloud(payload, { quiet: true });
+            }
         });
 
         function toggleBgm() {
@@ -1793,7 +2845,7 @@
         }
 
         // =========================================================
-        // 2. 단계 이동 및 선생님 설정 제어 (1번 2.5D ↔ 2번 3D 무대 전환)
+        // 2. 단계 이동 및 선생님 설정 제어
         // =========================================================
         function goToCharacterStep() {
             const inp = document.getElementById('username-input');
@@ -1817,12 +2869,13 @@
 
         function backToLogin() {
             document.getElementById('step-character').classList.add('hidden');
-            document.getElementById('step-login').classList.remove('hidden');
+            goToNameStep(window.appState.role);
             // 이름 입력 화면으로 되돌아온 것은 처음부터 다시 시작하겠다는 뜻 → 자동 복귀 해제
             clearSessionState();
         }
 
         function backToCustomize() {
+            if (typeof window.removeMyPlayerFromCloud === 'function') window.removeMyPlayerFromCloud();
             document.getElementById('step-world').classList.add('hidden');
             document.getElementById('step-character').classList.remove('hidden');
             // 광장을 떠나 캐릭터 화면으로 돌아오면 배경음악과 렌더링 루프를 멈춘다 (다시 입장하면 그때 이어서 재생)
@@ -1833,90 +2886,37 @@
             renderPresetPreview();
         }
 
+        // 광장에서 집 모양 버튼: 사용자가 직접 나간 것이므로 자동 복귀를 끈다.
+        //  · 선생님 → 수업 방 화면(다른 수업을 고를 수 있게) + 이 방의 실시간 구독 해지
+        //  · 학생  → 같은 수업의 이름 입력 화면(QR을 다시 찍지 않아도 되게)
         function goHomeReset() {
+            const wasTeacher = window.appState.role === 'teacher';
             stopBgm();
             stopWorldLoop();
+            clearSessionState();
+            if (typeof window.removeMyPlayerFromCloud === 'function') window.removeMyPlayerFromCloud();
             document.getElementById('step-world').classList.add('hidden');
             document.getElementById('step-character').classList.add('hidden');
+            checkOrientationGuard();
+
+            if (wasTeacher && window.appState.roomId !== 'local') {
+                if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
+                window.appState.isTeacherAuthed = false;
+                showRoomGate();
+                return;
+            }
+            if (window.appState.roomId) {
+                goToNameStep(window.appState.role);
+                return;
+            }
             document.getElementById('step-login').classList.remove('hidden');
             updateLoginThumbnail(window.appState.theme);
-            checkOrientationGuard();
-            // 사용자가 직접 나간 것이므로 새로고침해도 광장으로 자동 복귀하지 않는다
-            clearSessionState();
         }
 
         function toggleTeacherPanel() {
             const panel = document.getElementById('teacher-panel');
             if (!panel) return;
             panel.classList.toggle('hidden');
-        }
-
-        function applyRenderModeSwitch(mode) {
-            window.appState.renderMode = mode;
-            const c2d = document.getElementById('world-2d-canvas');
-            const c3d = document.getElementById('world-3d-container');
-            const camBtn = document.getElementById('cam-reset-btn');
-            hideWishTooltip();
-
-            if (mode === '3d') {
-                if (c2d) c2d.classList.add('hidden');
-                if (c3d) c3d.classList.remove('hidden');
-                if (camBtn) {
-                    camBtn.classList.remove('hidden');
-                    camBtn.classList.add('flex');
-                }
-                // 입장 전(캐릭터 화면·로그인)에서는 무거운 3D 준비를 미루고,
-                // 광장에 들어오는 순간 enterStreetWorld가 이 함수를 다시 불러 그린다.
-                if (!isInWorldView()) return;
-                try {
-                    init3DWorld();
-                } catch (e) {
-                    // WebGL을 쓰지 못하는 기기에서는 검은 화면 대신 2.5D 무대로 보여 준다
-                    is3DInitialized = false;
-                    scene = null;
-                    camera = null;
-                    renderer = null;
-                    fallbackTo2DRender();
-                }
-            } else {
-                if (c3d) c3d.classList.add('hidden');
-                if (c2d) c2d.classList.remove('hidden');
-                if (camBtn) {
-                    camBtn.classList.add('hidden');
-                    camBtn.classList.remove('flex');
-                }
-                if (!isInWorldView()) return;
-                // 3D 무대에서 배경 밖(호수·바위)까지 걸어 둔 캐릭터가 물 위에 서지 않게 2.5D 걷기 구역으로 보정
-                try { clampCharactersIntoWalkZones(); } catch (e) {}
-                init2DWorld();
-            }
-        }
-
-        // 3D를 그릴 수 없는 기기에서 2.5D 무대로 안전하게 되돌린다
-        function fallbackTo2DRender() {
-            window.appState.renderMode = '2.5d';
-            const c2d = document.getElementById('world-2d-canvas');
-            const c3d = document.getElementById('world-3d-container');
-            const camBtn = document.getElementById('cam-reset-btn');
-            const rSel = document.getElementById('render-mode-select');
-            if (c3d) c3d.classList.add('hidden');
-            if (c2d) c2d.classList.remove('hidden');
-            if (camBtn) {
-                camBtn.classList.add('hidden');
-                camBtn.classList.remove('flex');
-            }
-            if (rSel) rSel.value = '2.5d';
-            try { init2DWorld(); } catch (e) {}
-            if (typeof showToast === 'function') {
-                showToast('이 기기에서는 3D 무대를 그릴 수 없어 2.5D 무대로 보여 드려요', 4500);
-            }
-        }
-
-        function changeTeacherRenderMode(newMode) {
-            applyRenderModeSwitch(newMode);
-            if (typeof window.syncRoomStateToCloud === 'function') {
-                window.syncRoomStateToCloud({ renderMode: newMode });
-            }
         }
 
         function changeTeacherTheme(newTheme) {
@@ -1968,21 +2968,23 @@
         }
 
         function toggleAiFriends() {
+            if (window.appState.role !== 'teacher' || !window.appState.isTeacherAuthed) return;
             window.appState.showAiFriends = !window.appState.showAiFriends;
             updateAiButtonUI();
             updateParticipantCount();
-            aiFriends.forEach(ai => {
-                if (ai.meshGroup) ai.meshGroup.visible = window.appState.showAiFriends;
-            });
             if (typeof window.syncRoomStateToCloud === 'function') {
                 window.syncRoomStateToCloud({ showAiFriends: window.appState.showAiFriends });
             }
         }
 
-        // 소원초기화: 화면(3D 나무 카드 · 2.5D 카드 · 풍등)과 서버 문서를 함께 비운다.
+        // 소원초기화: 화면(나무 카드 · 풍등)과 서버 문서를 함께 비운다.
         // 중요: 화면 배열을 먼저 비우더라도, 서버 삭제는 반드시 "지우기 전" 목록이 아니라
         // 서버 컬렉션 자체를 대상으로 해야 한다(그래서 삭제는 window.clearCloudWishes가 전담).
         function clearTreeWishes() {
+            if (window.appState.role !== 'teacher' || !window.appState.isTeacherAuthed) {
+                if (typeof showToast === 'function') showToast('소원초기화는 선생님만 할 수 있어요.', 3200);
+                return;
+            }
             if (window.__wishesResetting) return;
 
             // 확인창의 숫자와 완료 안내의 숫자가 같아야 하므로, 둘 다 "나무에 걸린 소원"(tree_wishes) 기준으로 센다.
@@ -1998,7 +3000,6 @@
             renderedTreeCardHitboxes = [];
             hideWishTooltip();
             clearAllLanterns();
-            rebuild3DTreeOrnaments();
 
             if (typeof showToast === 'function') showToast('🌳 소원을 지우는 중...', 60000);
 
@@ -2020,7 +3021,6 @@
                 }
                 if (res.ok) {
                     window.treeWishes = [];
-                    rebuild3DTreeOrnaments();
                     // 확인창에서 보여준 소원 수를 그대로 다시 써서, 묻는 숫자와 결과 숫자가 절대 어긋나지 않게 한다.
                     // 예전에는 두 컬렉션 삭제 수를 더한 값을 띄워 "1개를 지울까요" → "2개를 지웠어요"가 됐다.
                     const treeDeleted = Number(res.treeDeleted) || 0;
@@ -2524,11 +3524,11 @@
         // =========================================================
         let myPlayer = {
             x: 0.35, y: 0.84, targetX: 0.35, targetY: 0.84,
-            walkPhase: 0, customImg: null, meshGroup: null
+            walkPhase: 0, customImg: null
         };
         let aiFriends = [
-            { id: 'ai_1', name: '루돌프', customMode: 'preset', preset: { model: 'olaf', face: 'happy', hat: 'rudolph', color: '#ef4444' }, x: 0.24, y: 0.83, targetX: 0.30, targetY: 0.86, walkPhase: 0, nextMoveAt: 2000, meshGroup: null },
-            { id: 'ai_2', name: '눈송이', customMode: 'preset', preset: { model: 'roblox', face: 'wink', hat: 'santa', color: '#38bdf8' }, x: 0.48, y: 0.86, targetX: 0.54, targetY: 0.82, walkPhase: 1.5, nextMoveAt: 3500, meshGroup: null }
+            { id: 'ai_1', name: '루돌프', customMode: 'preset', preset: { model: 'olaf', face: 'happy', hat: 'rudolph', color: '#ef4444' }, x: 0.24, y: 0.83, targetX: 0.30, targetY: 0.86, walkPhase: 0, nextMoveAt: 2000 },
+            { id: 'ai_2', name: '눈송이', customMode: 'preset', preset: { model: 'roblox', face: 'wink', hat: 'santa', color: '#38bdf8' }, x: 0.48, y: 0.86, targetX: 0.54, targetY: 0.82, walkPhase: 1.5, nextMoveAt: 3500 }
         ];
 
         function updateParticipantCount() {
@@ -2538,6 +3538,23 @@
             const aiCount = window.appState.showAiFriends ? aiFriends.length : 0;
             el.textContent = String(1 + remoteCount + aiCount);
         }
+
+        // 서버로 보낼 내 캐릭터 정보 (60초 하트비트가 이 함수를 부른다)
+        function getMyPlayerCloudPayload() {
+            if (!isInWorldView() || !window.appState.userName) return null;
+            return {
+                name: window.appState.userName,
+                role: window.appState.role,
+                customMode: window.appState.customMode,
+                preset: window.appState.preset,
+                customDataUrl: window.appState.customDataUrl,
+                x: myPlayer.x,
+                y: myPlayer.y,
+                targetX: myPlayer.targetX,
+                targetY: myPlayer.targetY
+            };
+        }
+        window.getMyPlayerCloudPayload = getMyPlayerCloudPayload;
 
         function showWishTooltipAtScreen(wish, screenX, screenY) {
             const tip = document.getElementById('wish-card-tooltip');
@@ -2982,17 +3999,12 @@
             return { w: Math.max(1, Math.round(fallback.w)), h: Math.max(1, Math.round(fallback.h)) };
         }
 
-        // 캔버스·3D 렌더러 크기를 현재 무대 크기에 맞추고 가로/세로 안내도 갱신
+        // 캔버스 크기를 현재 무대 크기에 맞추고 가로/세로 안내도 갱신
         function syncWorldCanvasSize() {
             const size = getWorldViewportSize();
             if (world2DCanvas && (world2DCanvas.width !== size.w || world2DCanvas.height !== size.h)) {
                 world2DCanvas.width = size.w;
                 world2DCanvas.height = size.h;
-            }
-            if (renderer && camera) {
-                camera.aspect = size.w / size.h;
-                camera.updateProjectionMatrix();
-                renderer.setSize(size.w, size.h, false);
             }
             if (typeof checkOrientationGuard === 'function') checkOrientationGuard();
         }
@@ -3025,7 +4037,7 @@
                 }
 
                 const handle2DTap = (clientX, clientY) => {
-                    if (window.appState.renderMode !== '2.5d') return;
+                    if (!isInWorldView()) return;
                     const rect = world2DCanvas.getBoundingClientRect();
                     const px = clientX - rect.left;
                     const py = clientY - rect.top;
@@ -3106,7 +4118,7 @@
                 let panDrag = null;
 
                 world2DCanvas.addEventListener('pointerdown', (e) => {
-                    if (window.appState.renderMode !== '2.5d') return;
+                    if (!isInWorldView()) return;
                     if (e.pointerType === 'mouse' && e.button !== 0) return;
                     // 두 손가락 제스처는 무시하고 첫 손가락만 따른다 (끝 이벤트를 놓쳐 낡은 값이 남았으면 새로 시작)
                     if (panDrag && performance.now() - panDrag.at < 2000) return;
@@ -3383,530 +4395,7 @@
         }
 
         // =========================================================
-        // 4B. [방안 2] Three.js 3D 복셀 캐릭터 + PNG 파노라마 무대
-        // =========================================================
-        let scene, camera, renderer, raycaster, mouseVec;
-        let envGroup, treeOrnamentsGroup, lanternGroup, snowPoints;
-        let groundHitPlane = null;
-        let treeCardMeshes = [];
-        let is3DInitialized = false;
-
-        let camYaw = 0;
-        let camPitch = 0.24;
-        let camDist = 22;
-        let isDraggingCamera = false;
-        let dragStartPos = { x: 0, y: 0 };
-        let hasMovedCamera = false;
-
-        function normTo3D(nx, ny) {
-            return {
-                x: (nx - 0.5) * 24,
-                z: (ny - 0.5) * 20
-            };
-        }
-
-        function threeToNorm(wx, wz) {
-            const theme = window.appState.theme || 'christmas';
-            const cfg = THEME_LAYOUT_CONFIG[theme] || THEME_LAYOUT_CONFIG.christmas;
-            return {
-                x: Math.max(cfg.walkMinX, Math.min(cfg.walkMaxX, wx / 24 + 0.5)),
-                y: Math.max(cfg.walkMinY, Math.min(cfg.walkMaxY, wz / 20 + 0.5))
-            };
-        }
-
-        function resetCameraView() {
-            camYaw = 0;
-            camPitch = 0.24;
-            camDist = 22;
-        }
-
-        function createTextSprite(text, options = {}) {
-            const canvas = document.createElement('canvas');
-            const ctx = canvas.getContext('2d');
-            const fontSize = options.fontSize || 28;
-            const lines = options.lines || [text];
-            ctx.font = `bold ${fontSize}px "Noto Sans KR", sans-serif`;
-
-            const maxW = Math.max(120, ...lines.map(l => ctx.measureText(l).width + 36));
-            const lineH = fontSize * 1.32;
-            const totalH = lines.length * lineH + 20;
-
-            canvas.width = Math.ceil(maxW);
-            canvas.height = Math.ceil(totalH);
-
-            ctx.fillStyle = options.bg || 'rgba(15, 23, 42, 0.88)';
-            ctx.strokeStyle = options.border || 'rgba(255, 255, 255, 0.25)';
-            ctx.lineWidth = 4;
-            ctx.beginPath();
-            ctx.roundRect(4, 4, canvas.width - 8, canvas.height - 8, 18);
-            ctx.fill();
-            if (options.border) ctx.stroke();
-
-            ctx.textAlign = 'center';
-            ctx.textBaseline = 'middle';
-            lines.forEach((lineStr, idx) => {
-                ctx.fillStyle = (idx === 0 && options.headerColor) ? options.headerColor : (options.color || '#ffffff');
-                ctx.font = (idx === 0 && options.headerColor)
-                    ? `bold ${Math.round(fontSize * 0.88)}px "Noto Sans KR", sans-serif`
-                    : `bold ${fontSize}px "Noto Sans KR", sans-serif`;
-                ctx.fillText(lineStr, canvas.width / 2, 12 + lineH * (idx + 0.5));
-            });
-
-            const tex = new THREE.CanvasTexture(canvas);
-            tex.needsUpdate = true;
-            const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false });
-            const sprite = new THREE.Sprite(mat);
-            const aspect = canvas.width / canvas.height;
-            const scaleH = options.worldHeight || (0.65 * lines.length);
-            sprite.scale.set(scaleH * aspect, scaleH, 1);
-            return sprite;
-        }
-
-        function create3DCharacterMesh(playerData, isMe) {
-            const root = new THREE.Group();
-            const isMobile = window.innerWidth < 900;
-            const baseScale = isMobile ? 0.78 : 1.0;
-
-            const shadowGeo = new THREE.CircleGeometry(0.75 * baseScale, 20);
-            const shadowMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.42 });
-            const shadowMesh = new THREE.Mesh(shadowGeo, shadowMat);
-            shadowMesh.rotation.x = -Math.PI / 2;
-            shadowMesh.position.y = 0.03;
-            root.add(shadowMesh);
-
-            const bodyContainer = new THREE.Group();
-            bodyContainer.scale.setScalar(baseScale);
-            root.add(bodyContainer);
-
-            if (playerData.customMode === 'draw' && playerData.customDataUrl) {
-                const img = new Image();
-                img.onload = () => {
-                    const tex = new THREE.Texture(img);
-                    tex.needsUpdate = true;
-                    const geo = new THREE.PlaneGeometry(2.1, 2.0);
-                    const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, side: THREE.DoubleSide, alphaTest: 0.1 });
-                    const mesh = new THREE.Mesh(geo, mat);
-                    mesh.position.y = 1.05;
-                    bodyContainer.add(mesh);
-                };
-                img.src = playerData.customDataUrl;
-            } else {
-                const p = playerData.preset || { model: 'olaf', face: 'happy', hat: 'none', color: '#38bdf8' };
-                const mainColor = new THREE.Color(p.color || '#38bdf8');
-
-                if (p.model === 'olaf') {
-                    const whiteMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
-                    const bottomSphere = new THREE.Mesh(new THREE.SphereGeometry(0.62, 16, 14), whiteMat);
-                    bottomSphere.position.y = 0.6;
-                    bodyContainer.add(bottomSphere);
-
-                    const midSphere = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 14), whiteMat);
-                    midSphere.position.y = 1.45;
-                    bodyContainer.add(midSphere);
-
-                    const scarf = new THREE.Mesh(
-                        new THREE.CylinderGeometry(0.42, 0.44, 0.22, 16),
-                        new THREE.MeshLambertMaterial({ color: mainColor })
-                    );
-                    scarf.position.y = 1.85;
-                    bodyContainer.add(scarf);
-
-                    const head = new THREE.Mesh(new THREE.SphereGeometry(0.48, 16, 14), whiteMat);
-                    head.position.y = 2.32;
-                    bodyContainer.add(head);
-
-                    const nose = new THREE.Mesh(
-                        new THREE.ConeGeometry(0.08, 0.36, 10),
-                        new THREE.MeshLambertMaterial({ color: 0xf97316 })
-                    );
-                    nose.rotation.x = Math.PI / 2;
-                    nose.position.set(0, 2.30, 0.56);
-                    bodyContainer.add(nose);
-
-                    const armMat = new THREE.MeshLambertMaterial({ color: 0x78350f });
-                    const leftArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 8), armMat);
-                    leftArm.position.set(-0.65, 1.55, 0);
-                    leftArm.rotation.z = 0.6;
-                    const rightArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.65, 8), armMat);
-                    rightArm.position.set(0.65, 1.55, 0);
-                    rightArm.rotation.z = -0.6;
-                    bodyContainer.add(leftArm, rightArm);
-                    root.userData.leftArm = leftArm;
-                    root.userData.rightArm = rightArm;
-
-                    add3DFaceAndHat(bodyContainer, p.face, p.hat, 2.36, 0.46, 2.78);
-                } else {
-                    const isMc = p.model === 'minecraft';
-                    const skinColor = isMc ? 0xfde68a : 0xfacc15;
-                    const pantsColor = isMc ? 0x1e3a8a : 0x2563eb;
-
-                    const legMat = new THREE.MeshLambertMaterial({ color: pantsColor });
-                    const leftLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.85, 0.38), legMat);
-                    leftLeg.position.set(-0.20, 0.425, 0);
-                    const rightLeg = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.85, 0.38), legMat);
-                    rightLeg.position.set(0.20, 0.425, 0);
-                    bodyContainer.add(leftLeg, rightLeg);
-
-                    const torso = new THREE.Mesh(
-                        new THREE.BoxGeometry(0.84, 0.95, 0.46),
-                        new THREE.MeshLambertMaterial({ color: mainColor })
-                    );
-                    torso.position.y = 1.32;
-                    bodyContainer.add(torso);
-
-                    const armMat = new THREE.MeshLambertMaterial({ color: skinColor });
-                    const leftArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.86, 0.34), armMat);
-                    leftArm.position.set(-0.58, 1.32, 0);
-                    const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.86, 0.34), armMat);
-                    rightArm.position.set(0.58, 1.32, 0);
-                    bodyContainer.add(leftArm, rightArm);
-
-                    const head = new THREE.Mesh(
-                        new THREE.BoxGeometry(0.76, 0.72, 0.72),
-                        new THREE.MeshLambertMaterial({ color: skinColor })
-                    );
-                    head.position.y = 2.18;
-                    bodyContainer.add(head);
-
-                    if (isMc) {
-                        const hair = new THREE.Mesh(
-                            new THREE.BoxGeometry(0.78, 0.18, 0.74),
-                            new THREE.MeshLambertMaterial({ color: 0x451a03 })
-                        );
-                        hair.position.y = 2.48;
-                        bodyContainer.add(hair);
-                    }
-
-                    root.userData.leftLeg = leftLeg;
-                    root.userData.rightLeg = rightLeg;
-                    root.userData.leftArm = leftArm;
-                    root.userData.rightArm = rightArm;
-
-                    add3DFaceAndHat(bodyContainer, p.face, p.hat, 2.20, 0.37, 2.55);
-                }
-            }
-
-            const nameSprite = createTextSprite(playerData.name || '참여자', {
-                fontSize: 26,
-                bg: isMe ? '#facc15' : 'rgba(15, 23, 42, 0.88)',
-                color: isMe ? '#0f172a' : '#ffffff',
-                border: isMe ? '#ffffff' : 'rgba(255,255,255,0.25)',
-                worldHeight: 0.56 * baseScale
-            });
-            // 이름표는 머리·모자 위로 충분히 띄워 실루엣을 가리지 않게 한다
-            nameSprite.position.y = 3.9 * baseScale;
-            root.add(nameSprite);
-
-            root.userData.bodyContainer = bodyContainer;
-            return root;
-        }
-
-        function add3DFaceAndHat(container, face, hat, eyeY, frontZ, topY) {
-            const darkMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
-            if (face === 'cool') {
-                const glassL = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.05), darkMat);
-                glassL.position.set(-0.16, eyeY, frontZ + 0.02);
-                const glassR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.05), darkMat);
-                glassR.position.set(0.16, eyeY, frontZ + 0.02);
-                container.add(glassL, glassR);
-            } else {
-                const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkMat);
-                eyeL.position.set(-0.16, eyeY, frontZ + 0.01);
-                const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), darkMat);
-                eyeR.position.set(0.16, eyeY, frontZ + 0.01);
-                container.add(eyeL, eyeR);
-            }
-
-            if (hat === 'santa') {
-                const brim = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.46, 0.46, 0.14, 16),
-                    new THREE.MeshLambertMaterial({ color: 0xffffff })
-                );
-                brim.position.y = topY + 0.04;
-                const cone = new THREE.Mesh(
-                    new THREE.ConeGeometry(0.42, 0.68, 16),
-                    new THREE.MeshLambertMaterial({ color: 0xef4444 })
-                );
-                cone.position.y = topY + 0.42;
-                const pom = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.11, 10, 10),
-                    new THREE.MeshLambertMaterial({ color: 0xffffff })
-                );
-                pom.position.y = topY + 0.78;
-                container.add(brim, cone, pom);
-            } else if (hat === 'rudolph') {
-                const hornMat = new THREE.MeshLambertMaterial({ color: 0x92400e });
-                const hL = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.46, 8), hornMat);
-                hL.position.set(-0.22, topY + 0.22, 0);
-                hL.rotation.z = 0.25;
-                const hR = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.05, 0.46, 8), hornMat);
-                hR.position.set(0.22, topY + 0.22, 0);
-                hR.rotation.z = -0.25;
-                container.add(hL, hR);
-            } else if (hat === 'crown') {
-                const crown = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.38, 0.32, 0.28, 8),
-                    new THREE.MeshLambertMaterial({ color: 0xfacc15, emissive: 0x713f12 })
-                );
-                crown.position.y = topY + 0.14;
-                container.add(crown);
-            }
-        }
-
-        function rebuild3DEnvironment(theme) {
-            if (!scene || !envGroup) return;
-            while (envGroup.children.length > 0) {
-                envGroup.remove(envGroup.children[0]);
-            }
-
-            // 2번 방안: PNG 고화질 이미지를 파노라마 곡면 스크린으로 세우고 앞쪽에 3D 무대 배치
-            const texLoader = new THREE.TextureLoader();
-            const imgUrl = THEME_IMAGE_FILES[theme] || THEME_IMAGE_FILES.christmas;
-            texLoader.load(
-                imgUrl,
-                (tex) => {
-                    const cylGeo = new THREE.CylinderGeometry(28, 28, 23, 40, 1, true, Math.PI * 0.62, Math.PI * 0.76);
-                    const cylMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide });
-                    const backdrop = new THREE.Mesh(cylGeo, cylMat);
-                    backdrop.position.set(0, 9.2, -3);
-                    envGroup.add(backdrop);
-                },
-                undefined,
-                () => {}
-            );
-
-            // 반투명 반사광 3D 무대 바닥 (PNG 바닥과 자연스럽게 어우러짐)
-            const floorColor = theme === 'christmas' ? 0x1e293b : (theme === 'rapunzel' ? 0x2e1065 : 0x14532d);
-            const stageFloor = new THREE.Mesh(
-                new THREE.CircleGeometry(14, 36),
-                new THREE.MeshLambertMaterial({ color: floorColor, transparent: true, opacity: 0.45 })
-            );
-            stageFloor.rotation.x = -Math.PI / 2;
-            stageFloor.position.y = -0.02;
-            envGroup.add(stageFloor);
-
-            // 파노라마 무대 중앙에 소원 카드를 걸 수 있는 3D 투명 홀로그램 소원 트리 프레임
-            const trunk = new THREE.Mesh(
-                new THREE.CylinderGeometry(0.35, 0.5, 2.2, 10),
-                new THREE.MeshLambertMaterial({ color: 0x78350f, transparent: true, opacity: 0.65 })
-            );
-            trunk.position.set(0, 1.1, -2.0);
-            envGroup.add(trunk);
-
-            if (snowPoints) snowPoints.visible = (theme === 'christmas');
-        }
-
-        function rebuild3DTreeOrnaments() {
-            if (!treeOrnamentsGroup) return;
-            while (treeOrnamentsGroup.children.length > 0) {
-                treeOrnamentsGroup.remove(treeOrnamentsGroup.children[0]);
-            }
-            treeCardMeshes = [];
-
-            const wishes = window.treeWishes || [];
-            wishes.forEach((w, idx) => {
-                const palette = (w.cardColor && w.cardColor.bg)
-                    ? w.cardColor
-                    : PASTEL_RAINBOW[idx % PASTEL_RAINBOW.length];
-
-                const level = Math.floor(idx / 6);
-                const angle = (idx % 6) * (Math.PI * 2 / 6) + level * 0.45;
-                const y = Math.min(6.4, 2.3 + level * 0.85);
-                const radius = Math.max(1.1, 2.85 - level * 0.38);
-
-                const cardGeo = new THREE.BoxGeometry(0.46, 0.62, 0.08);
-                const cardMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(palette.bg) });
-                const cardMesh = new THREE.Mesh(cardGeo, cardMat);
-                cardMesh.position.set(
-                    Math.cos(angle) * radius,
-                    y,
-                    -2.0 + Math.sin(angle) * radius
-                );
-                cardMesh.lookAt(0, y, 8);
-                cardMesh.userData = { wish: w, baseY: y, phase: idx * 0.9 };
-
-                treeOrnamentsGroup.add(cardMesh);
-                treeCardMeshes.push(cardMesh);
-            });
-        }
-
-        function init3DWorld() {
-            const container = document.getElementById('world-3d-container');
-            if (!container) return;
-
-            if (!is3DInitialized) {
-                is3DInitialized = true;
-                scene = new THREE.Scene();
-                scene.background = new THREE.Color(0x070b16);
-                const initSize = getWorldViewportSize();
-                camera = new THREE.PerspectiveCamera(48, initSize.w / initSize.h, 0.1, 200);
-
-                // 발열·배터리 최적화
-                //  · preserveDrawingBuffer를 끄면 WebGL이 매 프레임 화면을 복사하지 않는다
-                //    (기념사진은 captureWorldSnapshot에서 바로 render 후 toDataURL로 떠서 그대로 동작)
-                //  · 고해상도(레티나) 폰에서는 계단 현상이 이미 안 보이므로 안티엘리어싱을 끈다
-                //  · 픽셀 비율도 1.6으로 낱춰 작은 화면에서 GPU가 채우는 픽셀 수를 줄인다
-                const dprRaw = window.devicePixelRatio || 1;
-                renderer = new THREE.WebGLRenderer({
-                    antialias: dprRaw < 2,
-                    preserveDrawingBuffer: false,
-                    powerPreference: 'high-performance'
-                });
-                renderer.setSize(initSize.w, initSize.h, false);
-                renderer.setPixelRatio(Math.min(dprRaw, isTouchDevice() ? 1.6 : 2));
-                container.innerHTML = '';
-                container.appendChild(renderer.domElement);
-
-                const hemiLight = new THREE.HemisphereLight(0xe0f2fe, 0x1e293b, 1.1);
-                scene.add(hemiLight);
-                const dirLight = new THREE.DirectionalLight(0xfffbeb, 0.85);
-                dirLight.position.set(10, 22, 14);
-                scene.add(dirLight);
-
-                groundHitPlane = new THREE.Mesh(
-                    new THREE.PlaneGeometry(32, 26),
-                    new THREE.MeshBasicMaterial({ visible: false })
-                );
-                groundHitPlane.rotation.x = -Math.PI / 2;
-                scene.add(groundHitPlane);
-
-                envGroup = new THREE.Group();
-                treeOrnamentsGroup = new THREE.Group();
-                lanternGroup = new THREE.Group();
-                scene.add(envGroup, treeOrnamentsGroup, lanternGroup);
-
-                const snowGeo = new THREE.BufferGeometry();
-                const snowCount = 150;
-                const snowPos = new Float32Array(snowCount * 3);
-                for (let i = 0; i < snowCount; i++) {
-                    snowPos[i * 3] = (Math.random() - 0.5) * 30;
-                    snowPos[i * 3 + 1] = Math.random() * 16;
-                    snowPos[i * 3 + 2] = (Math.random() - 0.5) * 24;
-                }
-                snowGeo.setAttribute('position', new THREE.BufferAttribute(snowPos, 3));
-                snowPoints = new THREE.Points(
-                    snowGeo,
-                    new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.85 })
-                );
-                scene.add(snowPoints);
-
-                raycaster = new THREE.Raycaster();
-                mouseVec = new THREE.Vector2();
-
-                aiFriends.forEach(ai => {
-                    ai.meshGroup = create3DCharacterMesh(ai, false);
-                    ai.meshGroup.visible = window.appState.showAiFriends;
-                    const p3 = normTo3D(ai.x, ai.y);
-                    ai.meshGroup.position.set(p3.x, 0, p3.z);
-                    scene.add(ai.meshGroup);
-                });
-
-                const onPointerDown = (clientX, clientY) => {
-                    if (window.appState.renderMode !== '3d') return;
-                    isDraggingCamera = true;
-                    hasMovedCamera = false;
-                    dragStartPos = { x: clientX, y: clientY };
-                };
-
-                const onPointerMove = (clientX, clientY) => {
-                    if (!isDraggingCamera || window.appState.renderMode !== '3d') return;
-                    const dx = clientX - dragStartPos.x;
-                    const dy = clientY - dragStartPos.y;
-                    if (Math.hypot(dx, dy) > 6) hasMovedCamera = true;
-                    if (hasMovedCamera) {
-                        // 파노라마 무대 옆면이 보이지 않도록 좌우 ±28도 범위로 부드럽게 제한
-                        camYaw = Math.max(-0.48, Math.min(0.48, camYaw - dx * 0.005));
-                        camPitch = Math.max(0.14, Math.min(0.58, camPitch + dy * 0.004));
-                        dragStartPos = { x: clientX, y: clientY };
-                    }
-                };
-
-                const onPointerUp = (clientX, clientY) => {
-                    if (!isDraggingCamera || window.appState.renderMode !== '3d') return;
-                    isDraggingCamera = false;
-                    if (hasMovedCamera) return;
-
-                    const rect = renderer.domElement.getBoundingClientRect();
-                    mouseVec.x = ((clientX - rect.left) / rect.width) * 2 - 1;
-                    mouseVec.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-                    raycaster.setFromCamera(mouseVec, camera);
-
-                    if (treeCardMeshes.length > 0) {
-                        const cardHits = raycaster.intersectObjects(treeCardMeshes, false);
-                        if (cardHits.length > 0) {
-                            const hitWish = cardHits[0].object.userData.wish;
-                            if (hitWish) {
-                                showWishTooltipAtScreen(hitWish, clientX, clientY);
-                                return;
-                            }
-                        }
-                    }
-
-                    const groundHits = raycaster.intersectObject(groundHitPlane, false);
-                    if (groundHits.length > 0) {
-                        const pt = groundHits[0].point;
-                        const norm = threeToNorm(pt.x, pt.z);
-                        myPlayer.targetX = norm.x;
-                        myPlayer.targetY = norm.y;
-                        if (typeof window.syncMyPlayerToCloud === 'function') {
-                            window.syncMyPlayerToCloud({
-                                name: window.appState.userName,
-                                role: window.appState.role,
-                                customMode: window.appState.customMode,
-                                preset: window.appState.preset,
-                                customDataUrl: window.appState.customDataUrl,
-                                x: myPlayer.x,
-                                y: myPlayer.y,
-                                targetX: norm.x,
-                                targetY: norm.y
-                            });
-                        }
-                    }
-                };
-
-                renderer.domElement.addEventListener('mousedown', (e) => onPointerDown(e.clientX, e.clientY));
-                window.addEventListener('mousemove', (e) => onPointerMove(e.clientX, e.clientY));
-                window.addEventListener('mouseup', (e) => onPointerUp(e.clientX, e.clientY));
-
-                renderer.domElement.addEventListener('touchstart', (e) => {
-                    if (e.touches.length === 1) onPointerDown(e.touches[0].clientX, e.touches[0].clientY);
-                }, { passive: true });
-                renderer.domElement.addEventListener('touchmove', (e) => {
-                    if (e.touches.length === 1) onPointerMove(e.touches[0].clientX, e.touches[0].clientY);
-                }, { passive: true });
-                renderer.domElement.addEventListener('touchend', (e) => {
-                    if (e.changedTouches.length === 1) onPointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
-                });
-
-                window.addEventListener('resize', () => syncWorldCanvasSize());
-                window.addEventListener('orientationchange', () => setTimeout(syncWorldCanvasSize, 320));
-                if (window.visualViewport) {
-                    window.visualViewport.addEventListener('resize', () => syncWorldCanvasSize());
-                }
-            }
-
-            if (myPlayer.meshGroup) {
-                scene.remove(myPlayer.meshGroup);
-            }
-            myPlayer.meshGroup = create3DCharacterMesh({
-                name: window.appState.userName,
-                customMode: window.appState.customMode,
-                preset: window.appState.preset,
-                customDataUrl: window.appState.customDataUrl
-            }, true);
-            const start3D = normTo3D(myPlayer.x, myPlayer.y);
-            myPlayer.meshGroup.position.set(start3D.x, 0, start3D.z);
-            scene.add(myPlayer.meshGroup);
-
-            rebuild3DEnvironment(window.appState.theme || 'christmas');
-            rebuild3DTreeOrnaments();
-
-            // 2.5D로 돌아가 있는 동안 화면 크기가 바뀌었어도 3D 무대가 찌그러지지 않도록 맞춘다
-            if (typeof syncWorldCanvasSize === 'function') syncWorldCanvasSize();
-        }
-
-        // =========================================================
-        // 통합 메인 애니메이션 루프 (2.5D & 3D 공통 이동/풍등 + 모드별 렌더링)
+        // 통합 메인 애니메이션 루프 (캐릭터 이동 · 풍등 상승 · 2.5D 그리기)
         // =========================================================
         let isMainLoopStarted = false;
         let lastLoopTime = performance.now();
@@ -3971,15 +4460,13 @@
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-world').classList.remove('hidden');
 
+            // 강사 패널은 '수업 코드 + 강사 비밀번호'를 통과한 이 기기에서만 보여 준다.
+            // (QR로 들어온 학생은 role='student'이고 강사 인증도 없으므로 열리지 않는다)
             const tToggleBtn = document.getElementById('teacher-toggle-btn');
             const tPanel = document.getElementById('teacher-panel');
-            if (window.appState.role === 'teacher') {
-                if (tToggleBtn) tToggleBtn.classList.remove('hidden');
-                if (tPanel) tPanel.classList.remove('hidden');
-            } else {
-                if (tToggleBtn) tToggleBtn.classList.add('hidden');
-                if (tPanel) tPanel.classList.add('hidden');
-            }
+            const canTeach = (window.appState.role === 'teacher') && window.appState.isTeacherAuthed === true;
+            if (tToggleBtn) tToggleBtn.classList.toggle('hidden', !canTeach);
+            if (tPanel) tPanel.classList.toggle('hidden', !canTeach);
 
             updateTopAvatarButtonIcon();
             updateAiButtonUI();
@@ -3988,7 +4475,7 @@
             toggleComposerBar(false);
             checkOrientationGuard();
 
-            applyRenderModeSwitch(window.appState.renderMode || '2.5d');
+            init2DWorld();
 
             // 입장 전에는 조용히 곡 정보만 기억해 두었으므로, 광장에 들어온 지금 처음 배경음악을 켠다
             if (autoRestoredSession) {
@@ -4004,18 +4491,9 @@
             // 새로고침·탭 종료로 날아가지 않게 입장 상태를 바로 저장해 둔다
             saveSessionState(true);
 
-            if (typeof window.syncMyPlayerToCloud === 'function') {
-                window.syncMyPlayerToCloud({
-                    name: window.appState.userName,
-                    role: window.appState.role,
-                    customMode: window.appState.customMode,
-                    preset: window.appState.preset,
-                    customDataUrl: window.appState.customDataUrl,
-                    x: myPlayer.x,
-                    y: myPlayer.y,
-                    targetX: myPlayer.targetX,
-                    targetY: myPlayer.targetY
-                });
+            if (typeof window.syncMyPlayerToCloud === 'function' && !window.__soloMode) {
+                const payload = getMyPlayerCloudPayload();
+                if (payload) window.syncMyPlayerToCloud(payload);
             }
         }
 
@@ -4045,126 +4523,45 @@
                 }
             }
 
-            if (entity.meshGroup) {
-                const p3 = normTo3D(entity.x, entity.y);
-                const prevX = entity.meshGroup.position.x;
-                const prevZ = entity.meshGroup.position.z;
-                entity.meshGroup.position.set(p3.x, 0, p3.z);
-
-                const moveDx = p3.x - prevX;
-                const moveDz = p3.z - prevZ;
-                if (Math.hypot(moveDx, moveDz) > 0.002) {
-                    entity.meshGroup.rotation.y = Math.atan2(moveDx, moveDz);
-                }
-
-                const phase = entity.walkPhase || 0;
-                const blend = entity.walkBlend != null ? entity.walkBlend : (phase > 0.0001 ? 1 : 0);
-                const idleBreath = Math.sin(performance.now() * 0.002 + (entity.x + entity.y) * 12) * (1 - blend);
-                const body = entity.meshGroup.userData.bodyContainer;
-                if (body) {
-                    body.position.y = Math.abs(Math.sin(phase)) * 0.14 * blend + idleBreath * 0.05;
-                    body.rotation.z = Math.sin(phase) * 0.07 * blend;
-                }
-                if (entity.meshGroup.userData.leftLeg) {
-                    entity.meshGroup.userData.leftLeg.rotation.x = Math.sin(phase) * 0.45 * blend;
-                    entity.meshGroup.userData.rightLeg.rotation.x = -Math.sin(phase) * 0.45 * blend;
-                }
-                if (entity.meshGroup.userData.leftArm) {
-                    entity.meshGroup.userData.leftArm.rotation.x = -Math.sin(phase) * 0.45 * blend;
-                    entity.meshGroup.userData.rightArm.rotation.x = Math.sin(phase) * 0.45 * blend;
-                }
-            }
         }
 
-        // 화면에 떠 있는 소원 풍등을 모두 지운다(초기화·테마 전환용)
+        // 화면에 떠 있는 소원 풍등을 모두 지운다(소원초기화·수업 나가기)
         function clearAllLanterns() {
-            if (Array.isArray(window.lanterns)) {
-                window.lanterns.forEach(l => {
-                    if (l && l.meshGroup && lanternGroup) lanternGroup.remove(l.meshGroup);
-                });
-                window.lanterns.length = 0;
-            }
+            if (Array.isArray(window.lanterns)) window.lanterns.length = 0;
         }
 
         function spawnLantern(id, author, text, startX, startY, driftDir, swayAmp, swayFreq) {
             const nx = typeof startX === 'number' ? startX : 0.5;
             const ny = typeof startY === 'number' ? startY : 0.72;
-            const p3 = normTo3D(nx, ny);
-
-            const item = {
+            window.lanterns.push({
                 id: id || ('l_' + Date.now() + Math.random()),
                 author: author || '친구',
                 text: text || '',
                 nx: nx,
                 ny: ny - 0.08,
-                wx: p3.x,
-                wy: 2.6,
-                wz: p3.z,
                 driftNorm: typeof driftDir === 'number' ? driftDir : (Math.random() - 0.5) * 0.015,
                 swayAmp: typeof swayAmp === 'number' ? swayAmp : 0.018,
                 swayFreq: typeof swayFreq === 'number' ? swayFreq : 1.4,
-                bornAt: Date.now(),
-                meshGroup: null
-            };
-
-            if (lanternGroup) {
-                const g = new THREE.Group();
-                const body = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.45, 0.34, 0.85, 12),
-                    new THREE.MeshBasicMaterial({ color: 0xfbbf24 })
-                );
-                const topCap = new THREE.Mesh(
-                    new THREE.CylinderGeometry(0.22, 0.45, 0.16, 12),
-                    new THREE.MeshBasicMaterial({ color: 0xf97316 })
-                );
-                topCap.position.y = 0.5;
-                const halo = new THREE.Mesh(
-                    new THREE.SphereGeometry(0.85, 12, 10),
-                    new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.26 })
-                );
-                g.add(body, topCap, halo);
-
-                const wrapped = wrapWishLines(item.text, 10);
-                const labelLines = [`[${item.author}]`, ...wrapped];
-                const labelSprite = createTextSprite('', {
-                    lines: labelLines,
-                    fontSize: 22,
-                    headerColor: '#fde047',
-                    color: '#ffffff',
-                    bg: 'rgba(5, 8, 17, 0.86)',
-                    border: 'rgba(251, 191, 36, 0.75)',
-                    worldHeight: 0.42 * labelLines.length
-                });
-                labelSprite.position.y = -0.75 - 0.20 * labelLines.length;
-                g.add(labelSprite);
-
-                g.position.set(item.wx, item.wy, item.wz);
-                lanternGroup.add(g);
-                item.meshGroup = g;
-            }
-            window.lanterns.push(item);
+                bornAt: Date.now()
+            });
         }
 
         function unifiedWorldLoop(now) {
             // 화면이 가려졌거나(홈 버튼·다른 앱 전환·화면 잠금) 광장 밖이면 루프를 멈춘다 → CPU·배터리·발열 절약
             if (!isMainLoopStarted) return;
-            if (document.hidden || !isInWorldView()) {
-                stopWorldLoop();
-                return;
-            }
-            // 화면 주사율(60·120Hz)과 무관하게 정해진 프레임 간격보다 자주 그리지 않는다
-            if (now - lastFrameDrawAt < getFrameIntervalMs() - 2) {
-                requestAnimationFrame(unifiedWorldLoop);
-                return;
-            }
-            lastFrameDrawAt = now;
+            try {
+                if (document.hidden || !isInWorldView()) {
+                    stopWorldLoop();
+                    return;
+                }
+                // 화면 주사율(60·120Hz)과 무관하게 정해진 프레임 간격보다 자주 그리지 않는다
+                if (now - lastFrameDrawAt < getFrameIntervalMs() - 2) return;
+                lastFrameDrawAt = now;
 
-            const dt = Math.min(0.05, (now - lastLoopTime) / 1000);
-            lastLoopTime = now;
+                const dt = Math.min(0.05, (now - lastLoopTime) / 1000);
+                lastLoopTime = now;
 
-            {   // 광장 화면이 열려 있을 때만 (위에서 확인함)
                 const theme = window.appState.theme || 'christmas';
-                const cfg = THEME_LAYOUT_CONFIG[theme] || THEME_LAYOUT_CONFIG.christmas;
 
                 // 캐릭터 이동 업데이트
                 stepEntityWalk(myPlayer, dt);
@@ -4182,17 +4579,7 @@
                     });
                 }
 
-                Object.values(window.remotePlayers || {}).forEach(rp => {
-                    if ((!rp.meshGroup || rp.needsRebuild) && scene) {
-                        if (rp.meshGroup) scene.remove(rp.meshGroup);
-                        rp.meshGroup = create3DCharacterMesh(rp, false);
-                        const p3 = normTo3D(rp.x, rp.y);
-                        rp.meshGroup.position.set(p3.x, 0, p3.z);
-                        scene.add(rp.meshGroup);
-                        rp.needsRebuild = false;
-                    }
-                    stepEntityWalk(rp, dt);
-                });
+                Object.values(window.remotePlayers || {}).forEach(rp => stepEntityWalk(rp, dt));
 
                 // 소원 풍등 상승 업데이트
                 for (let i = window.lanterns.length - 1; i >= 0; i--) {
@@ -4200,53 +4587,21 @@
                     const age = (now - l.bornAt) / 1000;
                     l.ny -= 0.016 * dt;
                     l.nx += l.driftNorm * dt;
-                    l.wy += 0.32 * dt;
-                    l.wx += l.driftNorm * 20 * dt;
-
                     if (age > 55 || l.ny < -0.15) {
-                        if (l.meshGroup && lanternGroup) lanternGroup.remove(l.meshGroup);
                         window.lanterns.splice(i, 1);
-                        continue;
-                    }
-                    if (l.meshGroup) {
-                        const sway3D = Math.sin(age * l.swayFreq) * 0.45;
-                        l.meshGroup.position.set(l.wx + sway3D, l.wy, l.wz);
                     }
                 }
 
-                // 현재 무대 모드에 따라 렌더링 분기
-                if (window.appState.renderMode === '3d') {
-                    if (renderer && scene && camera) {
-                        const targetY = 3.2;
-                        const targetZ = -1.5;
-                        camera.position.x = Math.sin(camYaw) * Math.cos(camPitch) * camDist;
-                        camera.position.y = targetY + Math.sin(camPitch) * camDist;
-                        camera.position.z = targetZ + Math.cos(camYaw) * Math.cos(camPitch) * camDist;
-                        camera.lookAt(0, targetY, targetZ);
-
-                        treeCardMeshes.forEach(cm => {
-                            const ud = cm.userData;
-                            cm.position.y = ud.baseY + Math.sin(now * 0.0024 + ud.phase) * 0.06;
-                            cm.rotation.z = Math.sin(now * 0.002 + ud.phase) * 0.08;
-                        });
-
-                        if (snowPoints && snowPoints.visible) {
-                            const posArr = snowPoints.geometry.attributes.position.array;
-                            for (let i = 0; i < posArr.length; i += 3) {
-                                posArr[i + 1] -= 1.8 * dt;
-                                if (posArr[i + 1] < 0) posArr[i + 1] = 16;
-                            }
-                            snowPoints.geometry.attributes.position.needsUpdate = true;
-                        }
-
-                        renderer.render(scene, camera);
-                    }
-                } else {
-                    draw2DSceneFrame(now, dt);
+                draw2DSceneFrame(now, dt);
+            } catch (err) {
+                // 그리기 도중 예외가 한 번 나도 광장이 영구히 멈추지 않게 한다 (구형 기기 roundRect 등)
+                if (!window.__worldLoopErrorLogged) {
+                    window.__worldLoopErrorLogged = true;
+                    try { console.error('[소원나무] 그리기 오류', err); } catch (e) {}
                 }
+            } finally {
+                if (isMainLoopStarted) requestAnimationFrame(unifiedWorldLoop);
             }
-
-            if (isMainLoopStarted) requestAnimationFrame(unifiedWorldLoop);
         }
 
         // =========================================================
@@ -4307,7 +4662,6 @@
                     cardColor,
                     createdAt: Date.now()
                 });
-                rebuild3DTreeOrnaments();
                 if (typeof window.publishWishToCloud === 'function') {
                     window.publishWishToCloud(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, cardColor);
                 }
@@ -4326,6 +4680,7 @@
                 if (typeof window.publishChatToCloud === 'function') {
                     window.publishChatToCloud(chatId, author, role, text, myAvatarInfo);
                 }
+                toggleComposerBar(false);
             }
         }
 
@@ -4611,18 +4966,36 @@
             portraitHintTimer = setTimeout(dismissPortraitHint, 8000);
         }
 
+        // 학생용 QR 주소: 지금 열려 있는 수업의 ?room={roomId}&mode=student 전체 주소
         function getStudentShareUrl() {
+            const roomId = window.appState.roomId && window.appState.roomId !== 'local' ? window.appState.roomId : '';
             const u = new URL(window.location.href);
+            u.search = '';
+            u.hash = '';
+            if (roomId) u.searchParams.set('room', roomId);
             u.searchParams.set('mode', 'student');
             return u.toString();
         }
 
         function openQrModal() {
+            if (window.appState.role !== 'teacher' || !window.appState.isTeacherAuthed) return;
+            if (!window.appState.roomId || window.appState.roomId === 'local') {
+                showToast('수업 방에 들어간 뒤에 학생 QR을 만들 수 있어요.', 4000);
+                return;
+            }
             const url = getStudentShareUrl();
             const img = document.getElementById('qr-code-img');
             const txt = document.getElementById('qr-share-url');
-            if (img) img.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+            if (img) {
+                img.onerror = () => {
+                    img.onerror = null;
+                    // QR 그림 서버가 막힌 학교 네트워크에서는 주소를 직접 보여 준다
+                    if (typeof showToast === 'function') showToast('QR 그림을 불러오지 못했어요. 아래 주소를 학생에게 보내 주세요.', 6000);
+                };
+                img.src = `https://api.qrserver.com/v1/create-qr-code/?size=240x240&data=${encodeURIComponent(url)}`;
+            }
             if (txt) txt.textContent = url;
+            updateRoomBadges();
             document.getElementById('qr-modal').classList.remove('hidden');
         }
 
@@ -4632,23 +5005,33 @@
 
         function copyShareUrl() {
             const url = getStudentShareUrl();
-            const ta = document.createElement('textarea');
-            ta.value = url;
-            document.body.appendChild(ta);
-            ta.select();
-            try { document.execCommand('copy'); } catch (e) {}
-            document.body.removeChild(ta);
+            const done = () => { if (typeof showToast === 'function') showToast('📋 학생 입장 주소를 복사했어요', 2600); };
+            const fallbackCopy = () => {
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = url;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    const ok = document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    if (ok) done();
+                    else if (typeof showToast === 'function') showToast('주소를 길게 눌러 직접 복사해 주세요.', 4000);
+                } catch (e) {
+                    if (typeof showToast === 'function') showToast('주소를 길게 눌러 직접 복사해 주세요.', 4000);
+                }
+            };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(url).then(done).catch(fallbackCopy);
+            } else {
+                fallbackCopy();
+            }
         }
 
+        // 기념사진: 2.5D 무대 캔버스를 그대로 PNG로 저장한다
         function captureWorldSnapshot() {
             try {
-                let dataUrl = null;
-                if (window.appState.renderMode === '3d' && renderer && renderer.domElement) {
-                    renderer.render(scene, camera);
-                    dataUrl = renderer.domElement.toDataURL('image/png');
-                } else if (world2DCanvas) {
-                    dataUrl = world2DCanvas.toDataURL('image/png');
-                }
+                if (!world2DCanvas) return;
+                const dataUrl = world2DCanvas.toDataURL('image/png');
                 if (!dataUrl) return;
                 const a = document.createElement('a');
                 a.download = `소원나무광장_${Date.now()}.png`;
@@ -4656,7 +5039,13 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-            } catch (e) {}
+                // iOS 사파리는 내려받기 대신 새 창으로 열어야 저장할 수 있다
+                if (/iPhone|iPad|iPod/i.test(navigator.userAgent)) {
+                    if (typeof showToast === 'function') showToast('사진이 열리면 길게 눌러 “사진에 저장”을 골라 주세요.', 5200);
+                }
+            } catch (e) {
+                if (typeof showToast === 'function') showToast('사진을 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 4000);
+            }
         }
     </script>
 </body>

@@ -1,6 +1,7 @@
 {
   "name": "크리스마스 소원 나무",
   "short_name": "소원나무",
+  "id": "/christmas-wish/",
   "description": "밤하늘 소원 나무 광장에서 캐릭터로 걷고 소원을 걸어보세요.",
   "lang": "ko",
   "dir": "ltr",
