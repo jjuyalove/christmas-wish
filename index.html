@@ -1862,16 +1862,24 @@
                 if (typeof updateParticipantCount === 'function') updateParticipantCount();
             }
 
-            // 채팅 켜기/끄기 (기본값 true — 예전 방에는 이 필드가 없으므로 '없으면 켜짐' 으로 본다)
-            const chatEnabled = (typeof cfg.chatEnabled === 'boolean') ? cfg.chatEnabled : true;
-            if (chatEnabled !== window.appState.chatEnabled) {
-                window.appState.chatEnabled = chatEnabled;
+            // 채팅 켜기/끄기 (기본값 true — 예전 방에는 이 필드가 없으므로 '없으면 지금 상태 유지')
+            //  · 필드가 없다고 무조건 true로 되돌리면, 저장이 잠시 늦거나 실패했을 때
+            //    강사가 방금 끈 채팅이 방 설정 스냅샷마다 다시 켜져 버린다
+            if (typeof cfg.chatEnabled === 'boolean') {
+                if (cfg.chatEnabled !== window.appState.chatEnabled) {
+                    window.appState.chatEnabled = cfg.chatEnabled;
+                    if (typeof applyChatAvailability === 'function') applyChatAvailability();
+                } else if (typeof updateChatToggleUI === 'function') {
+                    updateChatToggleUI();
+                }
+            } else if (typeof window.appState.chatEnabled !== 'boolean') {
+                window.appState.chatEnabled = true;
                 if (typeof applyChatAvailability === 'function') applyChatAvailability();
             } else if (typeof updateChatToggleUI === 'function') {
                 updateChatToggleUI();
             }
 
-            // 금지어 목록
+            // 금지어 목록 (필드가 없으면 지금 목록을 그대로 둔다)
             if (Array.isArray(cfg.bannedWords)) {
                 const next = cfg.bannedWords
                     .map(w => String(w || '').trim().slice(0, 30))
@@ -1880,14 +1888,11 @@
                 const prev = Array.isArray(window.appState.bannedWords) ? window.appState.bannedWords : [];
                 if (next.join('\n') !== prev.join('\n')) {
                     window.appState.bannedWords = next;
-                    if (typeof renderBannedWordsList === 'function') renderBannedWordsList();
-                } else if (typeof renderBannedWordsList === 'function') {
-                    renderBannedWordsList();
                 }
             } else if (!Array.isArray(window.appState.bannedWords)) {
                 window.appState.bannedWords = [];
-                if (typeof renderBannedWordsList === 'function') renderBannedWordsList();
             }
+            if (typeof renderBannedWordsList === 'function') renderBannedWordsList();
             updateRoomBadges();
         }
         window.applyRoomConfig = applyRoomConfig;
