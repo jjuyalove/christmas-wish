@@ -3,6 +3,16 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <!-- 스마트폰 "홈 화면에 추가" 시 주소창 없는 앱처럼 실행되도록 하는 설정 -->
+    <meta name="theme-color" content="#070b16">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="소원나무">
+    <meta name="application-name" content="크리스마스 소원 나무">
+    <meta name="description" content="밤하늘 소원 나무 광장에서 캐릭터로 걷고 소원을 걸어보세요.">
+    <link rel="manifest" href="./manifest.json">
+    <link rel="apple-touch-icon" href="./image/icon-180.png">
     <title>크리스마스 소원 나무</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -17,11 +27,127 @@
             margin: 0;
             padding: 0;
             width: 100%;
+            /* 주소창이 있는 모바일 브라우저에서도 잘리지 않도록 단계별 폴백 */
+            height: 100vh;
             height: 100dvh;
+            height: var(--app-height, 100dvh);
             overflow: hidden;
+            overscroll-behavior: none;
             background-color: #070b16;
             font-family: 'Noto Sans KR', sans-serif;
             color: #f8fafc;
+        }
+        /* 각 단계 화면도 같은 높이 규칙을 따르게 한다 (Tailwind h-[100dvh] 덮어쓰기) */
+        #step-login,
+        #step-character,
+        #step-world {
+            height: 100vh;
+            height: 100dvh;
+            height: var(--app-height, 100dvh);
+        }
+        #step-world {
+            width: 100vw;
+            width: var(--app-width, 100vw);
+            left: 0;
+            top: 0;
+            right: auto;
+            bottom: auto;
+        }
+        /* 노치·홈 인디케이터 영역을 UI가 침범하지 않도록 */
+        #hud-top {
+            padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
+            padding-left: calc(0.625rem + env(safe-area-inset-left, 0px));
+            padding-right: calc(0.625rem + env(safe-area-inset-right, 0px));
+        }
+        #composer-expand-btn {
+            bottom: calc(0.625rem + env(safe-area-inset-bottom, 0px));
+        }
+        #chat-open-pill {
+            bottom: calc(3rem + env(safe-area-inset-bottom, 0px));
+        }
+        #fullscreen-btn {
+            bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+            right: calc(0.625rem + env(safe-area-inset-right, 0px));
+        }
+        /* ========================================================= */
+        /* 모바일 반응형 보완: 세로/가로 모두 버튼·텍스트가 겹치거나 */
+        /* 너무 작아지지 않도록 크기와 간격을 조정한다               */
+        /* ========================================================= */
+        @media (max-width: 700px) {
+            .hud-icon-btn {
+                width: 2.4rem !important;
+                height: 2.4rem !important;
+            }
+            .hud-icon-btn svg {
+                width: 1.05rem !important;
+                height: 1.05rem !important;
+            }
+            #hud-top .hud-row {
+                gap: 0.375rem !important;
+            }
+            #teacher-panel {
+                max-height: 42vh;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            #chat-drawer {
+                width: 64vw;
+            }
+            #wish-card-tooltip {
+                max-width: 62vw;
+            }
+        }
+        @media (max-height: 480px) and (orientation: landscape) {
+            #hud-top {
+                padding-top: calc(0.25rem + env(safe-area-inset-top, 0px));
+            }
+            .hud-icon-btn {
+                width: 1.9rem !important;
+                height: 1.9rem !important;
+            }
+            .hud-icon-btn svg {
+                width: 0.9rem !important;
+                height: 0.9rem !important;
+            }
+            #teacher-panel {
+                max-height: 62vh;
+                overflow-y: auto;
+                -webkit-overflow-scrolling: touch;
+            }
+            #composer-expand-btn {
+                padding-top: 0.25rem;
+                padding-bottom: 0.25rem;
+            }
+        }
+        @media (max-height: 560px) {
+            #step-login {
+                justify-content: flex-start;
+                overflow-y: auto;
+                padding: 0.75rem;
+            }
+            #login-hero-icon {
+                width: 3rem;
+                height: 3rem;
+                font-size: 2rem;
+                margin-bottom: 0;
+            }
+            #login-title {
+                font-size: 1.5rem;
+            }
+            #login-subtitle {
+                font-size: 0.8rem;
+            }
+            #step-login .glass-panel {
+                padding: 1rem;
+                gap: 0.75rem;
+            }
+        }
+        #app-toast {
+            animation: toastIn 0.22s ease-out;
+        }
+        @keyframes toastIn {
+            from { opacity: 0; transform: translate(-50%, 8px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
         }
         .font-jua {
             font-family: 'Jua', sans-serif;
@@ -54,6 +180,45 @@
             height: 100% !important;
         }
     </style>
+    <script>
+        /* 스마트폰 주소창 유무 · 화면 회전 · 전체화면 전환에 맞춰 실제 보이는 높이를 CSS 변수로 반영한다. */
+        (function () {
+            const docEl = document.documentElement;
+            let lastH = 0, lastW = 0;
+
+            function applyViewportSize() {
+                let w = Math.round(window.innerWidth);
+                let h = Math.round(window.innerHeight);
+                const vv = window.visualViewport;
+                if (vv && vv.width && vv.height) {
+                    // 소프트 키보드가 올라와 화면이 크게 줄어든 경우에는 기존 높이를 유지한다
+                    const keyboardOpen = vv.height < window.innerHeight * 0.72;
+                    if (!keyboardOpen) {
+                        w = Math.round(vv.width);
+                        h = Math.round(vv.height);
+                    }
+                }
+                if (!w || !h) return;
+                if (Math.abs(h - lastH) < 2 && Math.abs(w - lastW) < 2) return;
+                lastH = h;
+                lastW = w;
+                docEl.style.setProperty('--app-height', h + 'px');
+                docEl.style.setProperty('--app-width', w + 'px');
+                window.__appViewport = { w: w, h: h };
+            }
+
+            window.applyViewportSize = applyViewportSize;
+            applyViewportSize();
+            window.addEventListener('resize', applyViewportSize);
+            window.addEventListener('orientationchange', () => setTimeout(applyViewportSize, 320));
+            if (window.visualViewport) {
+                window.visualViewport.addEventListener('resize', applyViewportSize);
+            }
+            document.addEventListener('visibilitychange', () => {
+                if (!document.hidden) applyViewportSize();
+            });
+        })();
+    </script>
 </head>
 <body class="relative w-full h-[100dvh] overflow-hidden">
 
@@ -62,7 +227,7 @@
     <!-- ========================================================= -->
     <section id="step-login" class="relative w-full h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 z-30 bg-[#070b16] overflow-hidden">
         <!-- 배경 썸네일 이미지 레이어 -->
-        <img id="login-bg-img" src="./images/xmas.png" onerror="this.style.display='none'" alt=""
+        <img id="login-bg-img" src="./image/xmas_bg.png" onerror="this.style.display='none'" alt=""
             class="absolute inset-0 w-full h-full object-cover opacity-40 scale-105 transition-all duration-700 pointer-events-none">
         <div class="absolute inset-0 bg-gradient-to-b from-[#070b16]/75 via-[#0b132b]/65 to-[#070b16]/85 pointer-events-none"></div>
 
@@ -226,13 +391,11 @@
     <!-- 3단계: 2.5D 고화질 & 3D 입체무대 통합 소원 광장 월드 -->
     <!-- ========================================================= -->
     <section id="step-world" class="hidden fixed inset-0 w-screen h-[100dvh] overflow-hidden bg-[#070b16]">
-        <!-- 스마트폰 세로 모드 안내 -->
-        <div id="portrait-guard" class="hidden fixed inset-0 z-50 bg-[#070b16]/95 backdrop-blur-md flex-col items-center justify-center p-6 text-center space-y-4">
-            <div class="text-6xl animate-bounce">📱🔄</div>
-            <h2 class="font-jua text-3xl text-amber-300">화면을 가로로 돌려주세요!</h2>
-            <p class="text-base text-slate-200 leading-relaxed">
-                넓은 소원 광장과 나무를 한눈에 보기 위해<br><strong>가로 모드</strong>로 전환해 주세요.
-            </p>
+        <!-- 세로 모드 안내: 화면을 가리지 않는 안내 배너 (잠시 뒤 자동으로 사라짐) -->
+        <div id="portrait-guard" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-40 px-3 py-2 rounded-2xl bg-slate-950/90 backdrop-blur-md border border-amber-300/60 shadow-2xl items-center gap-2 text-[11px] font-bold text-amber-100 whitespace-nowrap">
+            <span>📱🔄 가로로 돌리면 더 넓게 볼 수 있어요</span>
+            <button type="button" onclick="dismissPortraitHint()"
+                class="w-5 h-5 rounded-full bg-slate-800 text-slate-200 flex items-center justify-center text-[10px] leading-none shrink-0">✕</button>
         </div>
 
         <!-- 1번 방식: 2.5D 고화질 PNG 배경 + 원근감 걷기 캔버스 -->
@@ -242,8 +405,8 @@
         <div id="world-3d-container" class="hidden absolute inset-0 w-full h-full z-0 cursor-pointer"></div>
 
         <!-- 상단 HUD 아이콘 바 -->
-        <div class="relative z-20 px-2.5 pt-2 flex flex-col gap-1.5 pointer-events-none">
-            <div class="flex items-center justify-between w-full">
+        <div id="hud-top" class="relative z-20 px-2.5 pt-2 flex flex-col gap-1.5 pointer-events-none">
+            <div class="hud-row flex items-center justify-between w-full">
                 <!-- 좌측 아이콘 그룹 -->
                 <div class="flex items-center gap-1.5 pointer-events-auto">
                     <div title="현재 참여자 수" class="px-2.5 h-9 rounded-full bg-slate-900/95 border border-amber-400/50 flex items-center gap-1.5 shadow-lg">
@@ -254,21 +417,14 @@
                     </div>
 
                     <button type="button" id="bgm-btn" onclick="toggleBgm()" title="배경음악 켜기/끄기"
-                        class="w-9 h-9 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-300/60 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
+                        class="hud-icon-btn w-9 h-9 rounded-full bg-indigo-600 hover:bg-indigo-500 border border-indigo-300/60 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
                         <svg id="bgm-icon-svg" class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
                         </svg>
                     </button>
 
-                    <button type="button" onclick="toggleFullScreen()" title="전체화면 전환 (주소창 숨기기)"
-                        class="w-9 h-9 rounded-full bg-sky-600 hover:bg-sky-500 border border-sky-300/60 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
-                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/>
-                        </svg>
-                    </button>
-
                     <button type="button" onclick="captureWorldSnapshot()" title="기념사진 저장"
-                        class="w-9 h-9 rounded-full bg-emerald-600 hover:bg-emerald-500 border border-emerald-300/60 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
+                        class="hud-icon-btn w-9 h-9 rounded-full bg-emerald-600 hover:bg-emerald-500 border border-emerald-300/60 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M9 3L7.17 5H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2h-3.17L15 3H9zm3 15c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z"/>
                         </svg>
@@ -284,19 +440,19 @@
                 <!-- 우측 아이콘 그룹 -->
                 <div class="flex items-center gap-1.5 pointer-events-auto">
                     <button type="button" id="teacher-toggle-btn" onclick="toggleTeacherPanel()" title="선생님 설정 열기/닫기"
-                        class="hidden w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-400 border border-amber-200 text-slate-950 flex items-center justify-center shadow-lg active:scale-95 transition-all">
+                        class="hidden hud-icon-btn w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-400 border border-amber-200 text-slate-950 flex items-center justify-center shadow-lg active:scale-95 transition-all">
                         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/>
                         </svg>
                     </button>
 
                     <button type="button" onclick="backToCustomize()" title="내 캐릭터 다시 꾸미기"
-                        class="w-9 h-9 rounded-full bg-purple-600 hover:bg-purple-500 border border-purple-300/70 flex items-center justify-center shadow-lg overflow-hidden active:scale-95 transition-all p-0.5">
+                        class="hud-icon-btn w-9 h-9 rounded-full bg-purple-600 hover:bg-purple-500 border border-purple-300/70 flex items-center justify-center shadow-lg overflow-hidden active:scale-95 transition-all p-0.5">
                         <canvas id="my-avatar-btn-canvas" width="44" height="44" class="w-full h-full block"></canvas>
                     </button>
 
                     <button type="button" onclick="goHomeReset()" title="처음 입장 화면으로 돌아가기"
-                        class="w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border border-rose-300/70 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
+                        class="hud-icon-btn w-9 h-9 rounded-full bg-rose-600 hover:bg-rose-500 border border-rose-300/70 text-white flex items-center justify-center shadow-lg active:scale-95 transition-all">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                             <path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/>
                         </svg>
@@ -379,6 +535,16 @@
             <div id="chat-messages" class="max-h-20 sm:max-h-28 overflow-y-auto px-2.5 py-1.5 space-y-1 text-xs leading-snug custom-scroll">
                 <div class="text-slate-300 italic text-[11px]">🎄 바닥을 터치하면 캐릭터가 걸어가고, 나무 카드를 누르면 소원이 보여요!</div>
             </div>
+        </div>
+
+        <!-- 전체화면(주소창 숨김) 토글: 스마트폰에서 주소창 없이 크게 보기 -->
+        <button type="button" id="fullscreen-btn" onclick="toggleFullScreen()" title="주소창 없이 전체화면으로 보기"
+            class="fixed z-30 px-3 py-1.5 rounded-full bg-sky-600/95 hover:bg-sky-500 border border-sky-300/70 text-white font-extrabold text-[11px] shadow-xl flex items-center gap-1 active:scale-95 transition-all backdrop-blur-sm whitespace-nowrap">
+            <span id="fullscreen-btn-label">⛶ 전체화면</span>
+        </button>
+
+        <!-- 안내 토스트 (전체화면 미지원 · 홈 화면 추가 안내 등) -->
+        <div id="app-toast" class="hidden fixed left-1/2 -translate-x-1/2 bottom-24 z-40 max-w-[86vw] px-4 py-2.5 rounded-2xl bg-[#050811]/95 border border-amber-300/70 text-center text-xs font-semibold text-amber-100 shadow-2xl leading-relaxed">
         </div>
 
         <!-- 하단 중앙 소원/채팅 입력창 펼치기 화살표 버튼 -->
@@ -737,11 +903,11 @@
             isFirebaseReady: false
         };
 
-        // ./images/ 폴더의 PNG 이미지 프리로드 및 테마별 좌표 설정
+        // image/ 폴더의 PNG 이미지 프리로드 및 테마별 좌표 설정
         const THEME_IMAGE_FILES = {
-            christmas: './images/xmas.png',
-            rapunzel: './images/tangled.png',
-            meadow: './images/wind.png'
+            christmas: './image/xmas_bg.png',
+            rapunzel: './image/rapunzel_bg.png',
+            meadow: './image/meadow_bg.png'
         };
 
         // 각 PNG 사진 구도에 맞춘 걷기 바닥 범위 & 소원 나무 카드 부착 영역
@@ -1616,7 +1782,8 @@
                 dw = W;
                 dh = W / imgRatio;
                 dx = 0;
-                dy = (H - dh) * 0.55; // 바닥과 나무가 균형 있게 보이도록 살짝 하단 정렬
+                // 스마트폰 납작한 가로 화면에서도 트리 꼭대기와 바닥 광장이 함께 보이도록 상단 기준 정렬
+                dy = (H - dh) * 0.22;
             } else {
                 dh = H;
                 dw = H * imgRatio;
@@ -1626,6 +1793,219 @@
             return { dx, dy, dw, dh };
         }
 
+        // 2D 무대 위에 은은한 비네팅(주변부 어둡게) 오버레이
+        function draw2DVignette(ctx, W, H) {
+            const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.18, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+            vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+            vig.addColorStop(1, 'rgba(3, 6, 15, 0.28)');
+            ctx.fillStyle = vig;
+            ctx.fillRect(0, 0, W, H);
+        }
+
+        // 배경 PNG가 아직 로딩되지 않았거나 실패했을 때 그리는 고화질 벡터 소원 나무 무대
+        // (christmas · rapunzel · meadow 공통, 나무 위치는 THEME_LAYOUT_CONFIG를 따른다)
+        function drawFallbackVectorScene(ctx, W, H, theme) {
+            const t = performance.now() * 0.001;
+            const groundY = H * 0.72;
+            const themeCfg = THEME_LAYOUT_CONFIG[theme] || THEME_LAYOUT_CONFIG.christmas;
+            const firstZone = (themeCfg.treeZones && themeCfg.treeZones[0]) || { cx: 0.5 };
+            const tx = W * (typeof firstZone.cx === 'number' ? firstZone.cx : 0.5);
+            const ty = groundY + H * 0.02;
+
+            if (theme === 'rapunzel') {
+                const sky = ctx.createLinearGradient(0, 0, 0, H * 0.66);
+                sky.addColorStop(0, '#0c0824');
+                sky.addColorStop(0.55, '#25174d');
+                sky.addColorStop(1, '#4c2c72');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, H * 0.66);
+
+                // 호수 수면
+                const water = ctx.createLinearGradient(0, H * 0.62, 0, groundY);
+                water.addColorStop(0, '#1c1842');
+                water.addColorStop(1, '#2b245e');
+                ctx.fillStyle = water;
+                ctx.fillRect(0, H * 0.62, W, groundY - H * 0.62);
+
+                // 석조 바닥
+                const floor = ctx.createLinearGradient(0, groundY, 0, H);
+                floor.addColorStop(0, '#3e3552');
+                floor.addColorStop(1, '#1e192b');
+                ctx.fillStyle = floor;
+                ctx.fillRect(0, groundY, W, H - groundY);
+
+                // 라푸젤 보라 빛 소원 나무
+                const treeH = H * 0.56;
+                ctx.fillStyle = 'rgba(10, 6, 20, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(tx, ty + 4, treeH * 0.48, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#4a3022';
+                ctx.fillRect(tx - treeH * 0.055, ty - treeH * 0.45, treeH * 0.11, treeH * 0.45);
+
+                const foliageColors = ['#5b2c82', '#7e3ea8', '#a855c7', '#c084fc'];
+                const blobs = [
+                    { dx: 0, dy: -0.68, r: 0.34 },
+                    { dx: -0.24, dy: -0.54, r: 0.25 },
+                    { dx: 0.24, dy: -0.54, r: 0.25 },
+                    { dx: -0.14, dy: -0.78, r: 0.22 },
+                    { dx: 0.14, dy: -0.78, r: 0.22 }
+                ];
+                blobs.forEach((b, idx) => {
+                    ctx.fillStyle = foliageColors[idx % foliageColors.length];
+                    ctx.beginPath();
+                    ctx.arc(tx + treeH * b.dx, ty + treeH * b.dy, treeH * b.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                return;
+            }
+
+            if (theme === 'meadow') {
+                const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+                sky.addColorStop(0, '#081229');
+                sky.addColorStop(0.65, '#192a56');
+                sky.addColorStop(1, '#4a3b6b');
+                ctx.fillStyle = sky;
+                ctx.fillRect(0, 0, W, groundY);
+
+                const grass = ctx.createLinearGradient(0, groundY, 0, H);
+                grass.addColorStop(0, '#1e4620');
+                grass.addColorStop(1, '#0d2310');
+                ctx.fillStyle = grass;
+                ctx.fillRect(0, groundY, W, H - groundY);
+
+                const treeH = H * 0.58;
+                ctx.fillStyle = 'rgba(5, 15, 8, 0.45)';
+                ctx.beginPath();
+                ctx.ellipse(tx, ty + 4, treeH * 0.5, 14, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#5c3a21';
+                ctx.fillRect(tx - treeH * 0.06, ty - treeH * 0.45, treeH * 0.12, treeH * 0.45);
+
+                const pinkBlobs = [
+                    { dx: 0, dy: -0.68, r: 0.36, c: '#db2777' },
+                    { dx: -0.26, dy: -0.54, r: 0.26, c: '#ec4899' },
+                    { dx: 0.26, dy: -0.54, r: 0.26, c: '#ec4899' },
+                    { dx: 0, dy: -0.78, r: 0.27, c: '#f472b6' }
+                ];
+                pinkBlobs.forEach(b => {
+                    ctx.fillStyle = b.c;
+                    ctx.beginPath();
+                    ctx.arc(tx + treeH * b.dx, ty + treeH * b.dy, treeH * b.r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                return;
+            }
+
+            // 기본: 크리스마스 밤하늘 & 은은한 황금 전구 트리
+            const sky = ctx.createLinearGradient(0, 0, 0, groundY);
+            sky.addColorStop(0, '#050917');
+            sky.addColorStop(0.65, '#0f1c3d');
+            sky.addColorStop(1, '#1b305c');
+            ctx.fillStyle = sky;
+            ctx.fillRect(0, 0, W, groundY);
+
+            const snow = ctx.createLinearGradient(0, groundY, 0, H);
+            snow.addColorStop(0, '#dbeafe');
+            snow.addColorStop(1, '#93c5fd');
+            ctx.fillStyle = snow;
+            ctx.fillRect(0, groundY, W, H - groundY);
+
+            const treeH = H * 0.58;
+
+            // 트리 그림자
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(tx, ty + 4, treeH * 0.44, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // 기둥
+            ctx.fillStyle = '#5c3a21';
+            ctx.fillRect(tx - treeH * 0.055, ty - treeH * 0.16, treeH * 0.11, treeH * 0.16);
+
+            // 3단 전나무 잎
+            const tiers = [
+                { yBot: 0.14, yTop: 0.48, halfW: 0.36, color: '#0f5132' },
+                { yBot: 0.36, yTop: 0.70, halfW: 0.28, color: '#146c43' },
+                { yBot: 0.58, yTop: 0.92, halfW: 0.20, color: '#198754' }
+            ];
+            tiers.forEach(tr => {
+                ctx.fillStyle = tr.color;
+                ctx.beginPath();
+                ctx.moveTo(tx, ty - treeH * tr.yTop);
+                ctx.lineTo(tx - treeH * tr.halfW, ty - treeH * tr.yBot);
+                ctx.lineTo(tx + treeH * tr.halfW, ty - treeH * tr.yBot);
+                ctx.closePath();
+                ctx.fill();
+            });
+
+            // 은은한 황금 전구 & 장식
+            const bulbs = [
+                { dx: -0.16, dy: 0.22 }, { dx: 0.0, dy: 0.20 }, { dx: 0.16, dy: 0.22 },
+                { dx: -0.12, dy: 0.42 }, { dx: 0.04, dy: 0.40 }, { dx: 0.14, dy: 0.44 },
+                { dx: -0.08, dy: 0.64 }, { dx: 0.08, dy: 0.62 }, { dx: 0.0, dy: 0.78 }
+            ];
+            bulbs.forEach((b, i) => {
+                const pulse = 0.65 + 0.35 * Math.sin(t * 2.5 + i);
+                ctx.save();
+                ctx.fillStyle = `rgba(254, 240, 138, ${pulse})`;
+                ctx.shadowColor = '#fbbf24';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.arc(tx + treeH * b.dx, ty - treeH * b.dy, 4.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // 꼭대기 별
+            ctx.save();
+            ctx.fillStyle = '#fde047';
+            ctx.shadowColor = '#facc15';
+            ctx.shadowBlur = 16;
+            ctx.beginPath();
+            const starY = ty - treeH * 0.95;
+            for (let i = 0; i < 10; i++) {
+                const r = i % 2 === 0 ? 15 : 6.5;
+                const a = (i * Math.PI) / 5 - Math.PI / 2;
+                const sx = tx + Math.cos(a) * r;
+                const sy = starY + Math.sin(a) * r;
+                if (i === 0) ctx.moveTo(sx, sy);
+                else ctx.lineTo(sx, sy);
+            }
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // 무대 화면(모바일 주소창·노치·회전 반영)의 실제 픽셀 크기
+        function getWorldViewportSize() {
+            const world = document.getElementById('step-world');
+            if (world && !world.classList.contains('hidden')) {
+                const w = Math.round(world.clientWidth);
+                const h = Math.round(world.clientHeight);
+                if (w > 0 && h > 0) return { w, h };
+            }
+            const fallback = window.__appViewport || { w: window.innerWidth, h: window.innerHeight };
+            return { w: Math.max(1, Math.round(fallback.w)), h: Math.max(1, Math.round(fallback.h)) };
+        }
+
+        // 캔버스·3D 렌더러 크기를 현재 무대 크기에 맞추고 가로/세로 안내도 갱신
+        function syncWorldCanvasSize() {
+            const size = getWorldViewportSize();
+            if (world2DCanvas && (world2DCanvas.width !== size.w || world2DCanvas.height !== size.h)) {
+                world2DCanvas.width = size.w;
+                world2DCanvas.height = size.h;
+            }
+            if (renderer && camera) {
+                camera.aspect = size.w / size.h;
+                camera.updateProjectionMatrix();
+                renderer.setSize(size.w, size.h, false);
+            }
+            if (typeof checkOrientationGuard === 'function') checkOrientationGuard();
+        }
+
         function init2DWorld() {
             world2DCanvas = document.getElementById('world-2d-canvas');
             if (!world2DCanvas) return;
@@ -1633,13 +2013,19 @@
 
             if (!is2DInitialized) {
                 is2DInitialized = true;
-                const resize2D = () => {
-                    if (!world2DCanvas) return;
-                    world2DCanvas.width = window.innerWidth;
-                    world2DCanvas.height = window.innerHeight;
-                };
+                const resize2D = () => syncWorldCanvasSize();
                 resize2D();
                 window.addEventListener('resize', resize2D);
+                window.addEventListener('orientationchange', () => setTimeout(resize2D, 320));
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', resize2D);
+                }
+                if (window.ResizeObserver) {
+                    const worldSection = document.getElementById('step-world');
+                    if (worldSection) {
+                        new ResizeObserver(() => resize2D()).observe(worldSection);
+                    }
+                }
 
                 const handle2DTap = (clientX, clientY) => {
                     if (window.appState.renderMode !== '2.5d') return;
@@ -1701,17 +2087,14 @@
 
             ctx.clearRect(0, 0, W, H);
 
-            // 1. 고화질 PNG 배경 렌더링 (로딩 전이면 은은한 밤하늘 그라데이션)
+            // 1. 고화질 PNG 배경 렌더링 (로딩 전·실패 시에는 벡터 소원 나무 무대)
             const bgImg = loadedThemeImages[theme];
             if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
                 const r = get2DImageDrawRect(W, H, bgImg);
                 ctx.drawImage(bgImg, r.dx, r.dy, r.dw, r.dh);
+                draw2DVignette(ctx, W, H);
             } else {
-                const grad = ctx.createLinearGradient(0, 0, 0, H);
-                grad.addColorStop(0, '#070b16');
-                grad.addColorStop(1, '#1e293b');
-                ctx.fillStyle = grad;
-                ctx.fillRect(0, 0, W, H);
+                drawFallbackVectorScene(ctx, W, H, theme);
             }
 
             // 2. 각 테마의 나무 위치에 파스텔 무지개 소원 카드 매달기
@@ -2271,10 +2654,11 @@
                 is3DInitialized = true;
                 scene = new THREE.Scene();
                 scene.background = new THREE.Color(0x070b16);
-                camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 200);
+                const initSize = getWorldViewportSize();
+                camera = new THREE.PerspectiveCamera(48, initSize.w / initSize.h, 0.1, 200);
 
                 renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
-                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setSize(initSize.w, initSize.h, false);
                 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
                 container.innerHTML = '';
                 container.appendChild(renderer.domElement);
@@ -2400,13 +2784,11 @@
                     if (e.changedTouches.length === 1) onPointerUp(e.changedTouches[0].clientX, e.changedTouches[0].clientY);
                 });
 
-                window.addEventListener('resize', () => {
-                    if (!renderer || !camera) return;
-                    camera.aspect = window.innerWidth / window.innerHeight;
-                    camera.updateProjectionMatrix();
-                    renderer.setSize(window.innerWidth, window.innerHeight);
-                    checkOrientationGuard();
-                });
+                window.addEventListener('resize', () => syncWorldCanvasSize());
+                window.addEventListener('orientationchange', () => setTimeout(syncWorldCanvasSize, 320));
+                if (window.visualViewport) {
+                    window.visualViewport.addEventListener('resize', () => syncWorldCanvasSize());
+                }
             }
 
             if (myPlayer.meshGroup) {
@@ -2921,47 +3303,118 @@
         }
 
         // =========================================================
-        // 7. 전체화면, 가로 회전 가드, QR 초대 모달, 기념사진 캡처
+        // 7. 전체화면, 가로 회전 안내, QR 초대 모달, 기념사진 캡처
         // =========================================================
+        let appToastTimer = null;
+        function showToast(message, duration) {
+            const toast = document.getElementById('app-toast');
+            if (!toast) return;
+            toast.textContent = message;
+            toast.classList.remove('hidden');
+            clearTimeout(appToastTimer);
+            appToastTimer = setTimeout(() => toast.classList.add('hidden'), duration || 4000);
+        }
+
+        function isFullscreenActive() {
+            return !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement || document.msFullscreenElement);
+        }
+
+        function canUseFullscreen() {
+            const el = document.documentElement;
+            return !!(el.requestFullscreen || el.webkitRequestFullscreen);
+        }
+
+        function updateFullscreenButtonUI() {
+            const label = document.getElementById('fullscreen-btn-label');
+            const btn = document.getElementById('fullscreen-btn');
+            if (!label || !btn) return;
+            if (isFullscreenActive()) {
+                label.textContent = '⛶ 나가기';
+                btn.classList.remove('bg-sky-600/95', 'hover:bg-sky-500');
+                btn.classList.add('bg-slate-700/95', 'hover:bg-slate-600');
+            } else {
+                label.textContent = '⛶ 전체화면';
+                btn.classList.remove('bg-slate-700/95', 'hover:bg-slate-600');
+                btn.classList.add('bg-sky-600/95', 'hover:bg-sky-500');
+            }
+        }
+
         function toggleFullScreen() {
-            const docEl = document.documentElement;
-            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
-                if (docEl.requestFullscreen) {
-                    docEl.requestFullscreen().catch(() => {});
-                } else if (docEl.webkitRequestFullscreen) {
-                    docEl.webkitRequestFullscreen();
+            const el = document.documentElement;
+            // iOS Safari처럼 전체화면 API가 없는 브라우저는 "홈 화면에 추가"로 안내
+            if (!canUseFullscreen()) {
+                showToast('이 브라우저는 전체화면 버튼을 지원하지 않아요. 공유(□↑) → "홈 화면에 추가"로 열면 주소창 없이 앱처럼 실행돼요.', 6500);
+                return;
+            }
+
+            if (!isFullscreenActive()) {
+                const request = el.requestFullscreen || el.webkitRequestFullscreen;
+                try {
+                    const result = request.call(el, { navigationUI: 'hide' });
+                    if (result && typeof result.catch === 'function') {
+                        result.catch(() => showToast('전체화면을 켜지 못했어요. 브라우저 메뉴의 "홈 화면에 추가"를 이용해 주세요.', 5000));
+                    }
+                } catch (e) {
+                    showToast('전체화면을 켜지 못했어요. 브라우저 메뉴의 "홈 화면에 추가"를 이용해 주세요.', 5000);
                 }
             } else {
-                if (document.exitFullscreen) {
-                    document.exitFullscreen().catch(() => {});
-                } else if (document.webkitExitFullscreen) {
-                    document.webkitExitFullscreen();
-                }
+                const exit = document.exitFullscreen || document.webkitExitFullscreen;
+                try {
+                    const result = exit.call(document);
+                    if (result && typeof result.catch === 'function') result.catch(() => {});
+                } catch (e) {}
             }
+
+            setTimeout(() => {
+                if (typeof window.applyViewportSize === 'function') window.applyViewportSize();
+                if (typeof syncWorldCanvasSize === 'function') syncWorldCanvasSize();
+                updateFullscreenButtonUI();
+            }, 350);
+        }
+
+        ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(ev => {
+            document.addEventListener(ev, () => {
+                updateFullscreenButtonUI();
+                if (typeof window.applyViewportSize === 'function') window.applyViewportSize();
+                if (typeof syncWorldCanvasSize === 'function') syncWorldCanvasSize();
+            });
+        });
+
+        // 세로 모드 안내는 화면을 막지 않고 잠시만 보여준다 (강제 가로 고정 없음)
+        let portraitHintTimer = null;
+        let portraitHintShown = false;
+        function dismissPortraitHint() {
+            const guard = document.getElementById('portrait-guard');
+            clearTimeout(portraitHintTimer);
+            if (guard) {
+                guard.classList.add('hidden');
+                guard.classList.remove('flex');
+            }
+            try { sessionStorage.setItem('portraitHintDismissed', '1'); } catch (e) {}
         }
 
         function checkOrientationGuard() {
             const guard = document.getElementById('portrait-guard');
             const world = document.getElementById('step-world');
             if (!guard || !world) return;
-            if (world.classList.contains('hidden')) {
+
+            const isPortraitPhone = Math.min(window.innerWidth, window.innerHeight) < 700 && window.innerHeight > window.innerWidth;
+            let dismissed = false;
+            try { dismissed = sessionStorage.getItem('portraitHintDismissed') === '1'; } catch (e) {}
+
+            if (world.classList.contains('hidden') || !isPortraitPhone || dismissed) {
                 guard.classList.add('hidden');
                 guard.classList.remove('flex');
                 return;
             }
-            try {
-                if (screen.orientation && screen.orientation.lock) {
-                    screen.orientation.lock('landscape').catch(() => {});
-                }
-            } catch (e) {}
-            const isPortrait = window.innerWidth < 900 && window.innerHeight > window.innerWidth;
-            if (isPortrait) {
-                guard.classList.remove('hidden');
-                guard.classList.add('flex');
-            } else {
-                guard.classList.add('hidden');
-                guard.classList.remove('flex');
-            }
+
+            // 화면 회전·주소창 변화때마다 다시 뜨지 않고 한 번만 부드럽게 보여준다
+            if (portraitHintShown) return;
+            portraitHintShown = true;
+            guard.classList.remove('hidden');
+            guard.classList.add('flex');
+            clearTimeout(portraitHintTimer);
+            portraitHintTimer = setTimeout(dismissPortraitHint, 8000);
         }
 
         function getStudentShareUrl() {
