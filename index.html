@@ -268,8 +268,13 @@
     <!-- ========================================================= -->
     <!-- 2단계: 캐릭터 꾸미기 / 직접 그리기 화면 -->
     <!-- ========================================================= -->
-    <section id="step-character" class="hidden w-full h-[100dvh] flex flex-col justify-between p-3 sm:p-5 z-30 bg-gradient-to-b from-[#090e1d] to-[#14203e] overflow-y-auto">
-        <div class="flex items-center justify-between max-w-md mx-auto w-full pt-1 shrink-0">
+    <section id="step-character" class="relative hidden w-full h-[100dvh] flex flex-col justify-between p-3 sm:p-5 z-30 bg-gradient-to-b from-[#090e1d] to-[#14203e] overflow-y-auto">
+        <!-- 입장 전에도 강사가 고른 배경 테마가 바로 보이도록 하는 배경 레이어 -->
+        <img id="char-bg-img" src="./image/xmas_bg.webp" onerror="this.style.display='none'" alt=""
+            class="absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient-to-b from-[#090e1d]/80 via-[#0b132b]/75 to-[#14203e]/90 pointer-events-none"></div>
+
+        <div class="relative z-10 flex items-center justify-between max-w-md mx-auto w-full pt-1 shrink-0">
             <button type="button" onclick="backToLogin()" class="px-4 py-2 rounded-2xl glass-panel text-sm sm:text-base font-bold text-slate-100 hover:bg-slate-800 active:scale-95">
                 ← 이전
             </button>
@@ -279,7 +284,7 @@
             </span>
         </div>
 
-        <div class="grid grid-cols-2 gap-2 p-1.5 bg-slate-950/90 rounded-2xl max-w-md mx-auto w-full my-2 shrink-0 border border-white/10">
+        <div class="relative z-10 grid grid-cols-2 gap-2 p-1.5 bg-slate-950/90 rounded-2xl max-w-md mx-auto w-full my-2 shrink-0 border border-white/10">
             <button type="button" id="tab-preset" onclick="switchCharMode('preset')" class="py-2.5 rounded-xl text-sm sm:text-base font-extrabold bg-sky-400 text-slate-950 shadow transition-all">
                 🧸 기본 캐릭터
             </button>
@@ -288,7 +293,7 @@
             </button>
         </div>
 
-        <div class="flex-1 flex flex-col items-center justify-center min-h-0 my-1">
+        <div class="relative z-10 flex-1 flex flex-col items-center justify-center min-h-0 my-1">
             <!-- 기본 캐릭터 선택 -->
             <div id="preset-panel" class="flex flex-col items-center justify-between p-4 glass-panel rounded-3xl w-full max-w-md space-y-3 border border-white/15">
                 <div class="grid grid-cols-3 gap-2 w-full">
@@ -383,7 +388,7 @@
             </div>
         </div>
 
-        <div class="w-full max-w-md mx-auto pt-1 pb-1 shrink-0">
+        <div class="relative z-10 w-full max-w-md mx-auto pt-1 pb-1 shrink-0">
             <button type="button" onclick="enterStreetWorld()"
                 class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-extrabold text-lg sm:text-xl shadow-xl hover:brightness-110 active:scale-95 transition-all">
                 🚀 전송하고 소원 광장으로 입장하기
@@ -1122,10 +1127,18 @@
         window.ensureThemeImage = ensureThemeImage;
 
         function updateLoginThumbnail(theme) {
+            const url = THEME_IMAGE_FILES[theme] || THEME_IMAGE_FILES.christmas;
             const bgImg = document.getElementById('login-bg-img');
-            if (!bgImg) return;
-            bgImg.style.display = 'block';
-            bgImg.src = THEME_IMAGE_FILES[theme] || THEME_IMAGE_FILES.christmas;
+            if (bgImg) {
+                bgImg.style.display = 'block';
+                bgImg.src = url;
+            }
+            // 캐릭터 만들기 화면도 강사가 고른 배경을 그대로 미리 보여 준다
+            const charBg = document.getElementById('char-bg-img');
+            if (charBg) {
+                charBg.style.display = 'block';
+                charBg.src = url;
+            }
         }
 
         const PASTEL_RAINBOW = [
@@ -1199,6 +1212,14 @@
             bgmUserMuted = localStorage.getItem('wish-bgm-muted') === '1';
         } catch (e) {}
 
+        // 지금 실제로 소원 광장(월드) 화면이 열려 있는지 확인한다.
+        // 입장 전(이름 입력·캐릭터 만들기 화면)에는 배경음악을 절대 틀지 않고,
+        // 입장 버튼을 눌러 광장에 들어온 뒤에만 소리가 나도록 모든 재생 경로가 이 함수를 거친다.
+        function isInWorldView() {
+            const world = document.getElementById('step-world');
+            return !!(world && !world.classList.contains('hidden'));
+        }
+
         // 휴대폰 브라우저는 '사용자 터치' 없이 시작한 소리를 막는다.
         // 첫 터치·키 입력 순간에 대기 중인 음악을 이어서 재생한다.
         function installAudioUnlockOnce() {
@@ -1212,7 +1233,8 @@
                     }
                     if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
                 } catch (e) {}
-                if (bgmNeedsGesture && !bgmUserMuted && window.appState.bgm !== 'off') {
+                // 입장 전 화면에서 이름을 입력하거나 캐릭터를 고르는 터치로는 음악이 시작되지 않는다
+                if (bgmNeedsGesture && !bgmUserMuted && window.appState.bgm !== 'off' && isInWorldView()) {
                     bgmNeedsGesture = false;
                     applyBgmTrack(window.appState.bgm, true);
                 }
@@ -1303,6 +1325,15 @@
             }
             if (!forcePlay && !isBgmPlaying) return;
 
+            // 입장 전(로그인·캐릭터 만들기)에는 소리를 내지 않는다.
+            // 어떤 곡인지만 기억해 두었다가, 광장으로 입장하는 터치 순간에 startWorldBgmIfNeeded가 재생한다.
+            if (!isInWorldView()) {
+                if (isBgmPlaying) stopBgm();
+                bgmNeedsGesture = false;
+                updateBgmIconUI();
+                return;
+            }
+
             stopBgm();
             const mySession = ++bgmSessionId;
             isBgmPlaying = true;
@@ -1341,6 +1372,23 @@
             } catch (e) {
                 startFallbackSynthBgm(trackKey, mySession);
             }
+        }
+
+        // 광장에 입장한 순간 배경음악을 시작한다.
+        // (입장 버튼 클릭 = 사용자 터치이므로 모바일 브라우저의 자동재생 차단에도 걸리지 않는다)
+        // 학생이 휴대폰에서 직접 음악을 껐거나 강사가 '음악 끄기'를 고른 경우에는 그대로 둔다.
+        function startWorldBgmIfNeeded() {
+            if (!isInWorldView()) return;
+            if (bgmUserMuted) {
+                updateBgmIconUI();
+                return;
+            }
+            const track = window.appState.bgm || 'xmas';
+            if (track === 'off') {
+                stopBgm();
+                return;
+            }
+            applyBgmTrack(track, true);
         }
 
         function toggleBgm() {
@@ -1388,6 +1436,8 @@
         function backToCustomize() {
             document.getElementById('step-world').classList.add('hidden');
             document.getElementById('step-character').classList.remove('hidden');
+            // 광장을 떠나 캐릭터 화면으로 돌아오면 배경음악을 멈춘다 (다시 입장하면 그때 이어서 재생)
+            stopBgm();
             checkOrientationGuard();
             renderPresetPreview();
         }
@@ -1421,7 +1471,19 @@
                     camBtn.classList.remove('hidden');
                     camBtn.classList.add('flex');
                 }
-                init3DWorld();
+                // 입장 전(캐릭터 화면·로그인)에서는 무거운 3D 준비를 미루고,
+                // 광장에 들어오는 순간 enterStreetWorld가 이 함수를 다시 불러 그린다.
+                if (!isInWorldView()) return;
+                try {
+                    init3DWorld();
+                } catch (e) {
+                    // WebGL을 쓰지 못하는 기기에서는 검은 화면 대신 2.5D 무대로 보여 준다
+                    is3DInitialized = false;
+                    scene = null;
+                    camera = null;
+                    renderer = null;
+                    fallbackTo2DRender();
+                }
             } else {
                 if (c3d) c3d.classList.add('hidden');
                 if (c2d) c2d.classList.remove('hidden');
@@ -1429,7 +1491,28 @@
                     camBtn.classList.add('hidden');
                     camBtn.classList.remove('flex');
                 }
+                if (!isInWorldView()) return;
                 init2DWorld();
+            }
+        }
+
+        // 3D를 그릴 수 없는 기기에서 2.5D 무대로 안전하게 되돌린다
+        function fallbackTo2DRender() {
+            window.appState.renderMode = '2.5d';
+            const c2d = document.getElementById('world-2d-canvas');
+            const c3d = document.getElementById('world-3d-container');
+            const camBtn = document.getElementById('cam-reset-btn');
+            const rSel = document.getElementById('render-mode-select');
+            if (c3d) c3d.classList.add('hidden');
+            if (c2d) c2d.classList.remove('hidden');
+            if (camBtn) {
+                camBtn.classList.add('hidden');
+                camBtn.classList.remove('flex');
+            }
+            if (rSel) rSel.value = '2.5d';
+            try { init2DWorld(); } catch (e) {}
+            if (typeof showToast === 'function') {
+                showToast('이 기기에서는 3D 무대를 그릴 수 없어 2.5D 무대로 보여 드려요', 4500);
             }
         }
 
@@ -2307,6 +2390,12 @@
             if (!world2DCanvas) return;
             world2DCtx = world2DCanvas.getContext('2d');
 
+            // 3D로 갔다가 2.5D로 돌아온 경우 캔버스 크기를 현재 화면에 다시 맞춘다
+            if (is2DInitialized) {
+                syncWorldCanvasSize();
+                return;
+            }
+
             if (!is2DInitialized) {
                 is2DInitialized = true;
                 const resize2D = () => syncWorldCanvasSize();
@@ -3142,6 +3231,9 @@
 
             rebuild3DEnvironment(window.appState.theme || 'christmas');
             rebuild3DTreeOrnaments();
+
+            // 2.5D로 돌아가 있는 동안 화면 크기가 바뀌었어도 3D 무대가 찌그러지지 않도록 맞춘다
+            if (typeof syncWorldCanvasSize === 'function') syncWorldCanvasSize();
         }
 
         // =========================================================
@@ -3181,6 +3273,9 @@
             checkOrientationGuard();
 
             applyRenderModeSwitch(window.appState.renderMode || '2.5d');
+
+            // 입장 전에는 조용히 곡 정보만 기억해 두었으므로, 광장에 들어온 지금 처음 배경음악을 켠다
+            startWorldBgmIfNeeded();
 
             if (!isMainLoopStarted) {
                 isMainLoopStarted = true;
