@@ -474,7 +474,9 @@
             </div>
 
             <!-- 선생님 전용 설정 바 (1번 2.5D / 2번 3D 무대 방식 전환 포함) -->
-            <div id="teacher-panel" class="hidden pointer-events-auto self-end bg-[#050811]/95 backdrop-blur-md px-2.5 py-1.5 rounded-2xl flex flex-wrap items-center gap-1.5 border border-amber-400/60 shadow-2xl">
+            <!-- (배경 흐림 효과는 2.5D 무대가 30fps로 계속 그려지는 동안 GPU가 매 프레임 다시 흐리게 만드느라
+                 발열·배터리에 부담을 준다. 바탕이 어차피 진한 검정이라 흐림 없이도 모습은 거의 같다.) -->
+            <div id="teacher-panel" class="hidden pointer-events-auto self-end bg-[#050811] px-2.5 py-1.5 rounded-2xl flex flex-wrap items-center gap-1.5 border border-amber-400/60 shadow-2xl">
                 <!-- 무대 렌더링 방식 전환 (방안 1 vs 방안 2) -->
                 <select id="render-mode-select" onchange="changeTeacherRenderMode(this.value)" title="1번 2.5D 고화질 배경 / 2번 3D 입체무대 전환"
                     class="bg-amber-400 text-slate-950 text-xs font-extrabold rounded-lg px-2 py-1.5 border border-amber-200 focus:outline-none">
@@ -529,12 +531,12 @@
 
         <!-- 좌측 하단 채팅 켜기 버튼 -->
         <button type="button" id="chat-open-pill" onclick="setChatVisible(true)"
-            class="fixed bottom-12 left-2.5 z-30 px-3 py-1.5 rounded-full bg-[#050811]/90 hover:bg-slate-900 border border-slate-500 text-amber-300 font-extrabold text-xs shadow-xl flex items-center gap-1.5 cursor-pointer backdrop-blur-sm">
+            class="fixed bottom-12 left-2.5 z-30 px-3 py-1.5 rounded-full bg-[#050811] hover:bg-slate-900 border border-slate-500 text-amber-300 font-extrabold text-xs shadow-xl flex items-center gap-1.5 cursor-pointer">
             <span>💬 채팅 켜기</span>
         </button>
 
         <!-- 실시간 대화창 -->
-        <div id="chat-drawer" style="display: none; left: 10px; bottom: 54px; background-color: rgba(0, 0, 0, 0.90);" class="fixed z-30 w-[56vw] max-w-[310px] sm:w-80 backdrop-blur-md border border-slate-400/60 rounded-xl shadow-2xl overflow-hidden">
+        <div id="chat-drawer" style="display: none; left: 10px; bottom: 54px; background-color: rgba(0, 0, 0, 0.94);" class="fixed z-30 w-[56vw] max-w-[310px] sm:w-80 border border-slate-400/60 rounded-xl shadow-2xl overflow-hidden">
             <div id="chat-drag-handle" title="여기를 잡고 원하는 위치로 이동하세요" style="background-color: rgba(0, 0, 0, 0.98);" class="flex items-center justify-between px-2.5 py-1.5 border-b border-slate-700 cursor-move touch-none select-none">
                 <span class="text-[11px] font-bold text-amber-300 whitespace-nowrap flex items-center gap-1">
                     <span>✥</span>
@@ -1329,6 +1331,131 @@
         });
 
         // =========================================================
+        // 1A. 새로고침해도 일정 시간(2시간)은 광장으로 바로 복귀
+        //   휴대폰 브라우저는 메모리를 아끼려고 백그라운드에 둔 탭을 저절로 새로고침한다.
+        //   그때마다 이름·캐릭터를 다시 만들게 되던 문제를, 입장 상태를 저장해 두었다가
+        //   바로 광장으로 되돌아오게 해서 해결한다.
+        //   단, 사용자가 직접 홈 버튼으로 나간 경우에는 저장을 지워 '의도한 퇴장'을 유지한다.
+        // =========================================================
+        const WISH_SESSION_KEY = 'wish-session-v1';
+        const WISH_SESSION_TTL_MS = 2 * 60 * 60 * 1000;   // 2시간
+        let lastSessionSaveAt = 0;
+        let autoRestoredSession = false;   // 새로고침으로 되살아난 입장인지 (첫 터치 전에는 음악을 틀지 않기 위해)
+
+        function readWishSession() {
+            try {
+                const raw = localStorage.getItem(WISH_SESSION_KEY);
+                if (!raw) return null;
+                const s = JSON.parse(raw);
+                return (s && typeof s === 'object') ? s : null;
+            } catch (e) { return null; }
+        }
+
+        // 광장 입장 상태를 저장한다 (이름·역할·캐릭터·위치·마지막 활동 시각)
+        function saveSessionState(force) {
+            try {
+                const inWorld = isInWorldView();
+                const charStep = document.getElementById('step-character');
+                const inCharStep = !!(charStep && !charStep.classList.contains('hidden'));
+                if (!inWorld && !inCharStep) return;      // 입장 화면이면 저장하지 않는다
+                if (!window.appState.userName) return;
+                const now = Date.now();
+                if (!force && now - lastSessionSaveAt < 15000) return;  // 15초에 한 번만 기록
+                lastSessionSaveAt = now;
+                const data = {
+                    v: 1,
+                    stage: inWorld ? 'world' : 'character',
+                    name: window.appState.userName,
+                    role: window.appState.role,
+                    customMode: window.appState.customMode === 'draw' ? 'draw' : 'preset',
+                    preset: window.appState.preset,
+                    customDataUrl: (window.appState.customMode === 'draw' && window.appState.customDataUrl)
+                        ? window.appState.customDataUrl : null,
+                    x: myPlayer.x,
+                    y: myPlayer.y,
+                    theme: window.appState.theme,
+                    updatedAt: now
+                };
+                try {
+                    localStorage.setItem(WISH_SESSION_KEY, JSON.stringify(data));
+                } catch (err) {
+                    // 직접 그린 캐릭터(용량이 큰 이미지) 때문에 저장이 넘치면 그림 없이 다시 저장한다
+                    try {
+                        data.customDataUrl = null;
+                        localStorage.setItem(WISH_SESSION_KEY, JSON.stringify(data));
+                    } catch (e2) {}
+                }
+            } catch (e) {}
+        }
+
+        // 사용자가 직접 나간 경우(홈 버튼·처음 화면으로) 자동 복귀를 끈다
+        function clearSessionState() {
+            lastSessionSaveAt = 0;
+            try { localStorage.removeItem(WISH_SESSION_KEY); } catch (e) {}
+        }
+
+        // 저장해 둔 입장 상태로 바로 복귀한다 (2시간 안에 새로고침된 경우만)
+        function restoreSessionIfPossible() {
+            const s = readWishSession();
+            if (!s || !s.name) return false;
+            const age = Date.now() - (s.updatedAt || 0);
+            if (!(age >= 0) || age > WISH_SESSION_TTL_MS) {
+                clearSessionState();
+                return false;
+            }
+            if (s.role !== window.appState.role) return false;   // 학생/선생님 링크가 다르면 새로 시작
+
+            window.appState.userName = s.name;
+            window.appState.customMode = s.customMode === 'draw' ? 'draw' : 'preset';
+            if (s.preset && typeof s.preset === 'object') window.appState.preset = s.preset;
+            window.appState.customDataUrl = s.customDataUrl || null;
+            window.appState.restoredCustomDataUrl = s.customDataUrl || null;
+
+            const inp = document.getElementById('username-input');
+            if (inp) inp.value = s.name;
+            const badge = document.getElementById('display-user-badge');
+            if (badge) badge.textContent = s.name;
+
+            if (s.stage === 'character') {
+                // 캐릭터 꾸미던 중이었다면 이름부터 다시 입력하지 않고 캐릭터 화면으로
+                document.getElementById('step-login').classList.add('hidden');
+                document.getElementById('step-character').classList.remove('hidden');
+                if (window.appState.customMode === 'draw') {
+                    try { switchCharMode('draw'); } catch (e) { renderPresetPreview(); }
+                } else {
+                    renderPresetPreview();
+                }
+                return true;
+            }
+
+            // 광장 안에 있었으면 걷던 자리 그대로 바로 입장
+            try {
+                if (typeof s.x === 'number' && typeof s.y === 'number') {
+                    const theme = THEME_IMAGE_FILES[s.theme] ? s.theme : (window.appState.theme || 'christmas');
+                    const spot = clampWalkPosition(theme, s.x, s.y);
+                    myPlayer.x = myPlayer.targetX = spot.x;
+                    myPlayer.y = myPlayer.targetY = spot.y;
+                }
+            } catch (e) {}
+            autoRestoredSession = true;
+            enterStreetWorld();
+            if (typeof showToast === 'function') showToast('🌟 광장으로 돌아왔어요', 2200);
+            return true;
+        }
+
+        // 앞의 화면 설정(학생/선생님 링크)이 끝난 뒤에 복귀를 시도한다
+        window.addEventListener('DOMContentLoaded', () => {
+            setTimeout(() => {
+                try { restoreSessionIfPossible(); } catch (e) {}
+            }, 0);
+        });
+
+        // 광장에 머무는 동안 마지막 활동 시각을 계속 갱신해 둔다 (1분마다)
+        setInterval(() => {
+            if (!document.hidden) saveSessionState();
+        }, 60000);
+
+        // =========================================================
         // 1. 배경음악 엔진 (./music/xmas.mp3, tangled.mp3, wind.mp3 + 오르골 백업)
         // =========================================================
         const MUSIC_FILES = {
@@ -1360,6 +1487,9 @@
         let isBgmPlaying = false;
         let bgmNeedsGesture = false; // 브라우저 자동재생 차단으로 첫 터치를 기다리는 중
         let bgmUserMuted = false;    // 학생이 직접 음악을 껐는지 (그 경우 강사 설정이 바뀌어도 소리를 되살리지 않음)
+        let bgmUsingSynth = false;   // MP3 대신 오르골(신시사이저) 백업음으로 나오고 있는지
+        let bgmHiddenPaused = false; // 홈 버튼·앱 전환으로 잠시 멈춰 둔 상태인지
+        let bgmPendingTrack = null;  // 가려진 동안 도착한 곡 (돌아오면 이 곡으로 재생)
 
         try {
             bgmUserMuted = localStorage.getItem('wish-bgm-muted') === '1';
@@ -1411,6 +1541,8 @@
         function stopBgm() {
             bgmSessionId++;
             isBgmPlaying = false;
+            bgmUsingSynth = false;
+            bgmPendingTrack = null;
             if (bgmTimer) {
                 clearTimeout(bgmTimer);
                 bgmTimer = null;
@@ -1426,6 +1558,7 @@
 
         function startFallbackSynthBgm(trackKey, sessionId) {
             const melody = FALLBACK_MELODIES[trackKey] || FALLBACK_MELODIES.xmas;
+            bgmUsingSynth = true;
             let noteIdx = 0;
             try {
                 if (!audioCtx) {
@@ -1487,6 +1620,14 @@
                 return;
             }
 
+            // 화면이 가려진 동안(홈 버튼·다른 앱 전환·화면 잠금)에는 소리를 새로 틀지 않는다.
+            // 어떤 곡인지만 기억해 두었다가, 광장으로 돌아오는 순간 그 곡으로 다시 켠다.
+            if (document.hidden) {
+                bgmPendingTrack = trackKey;
+                updateBgmIconUI();
+                return;
+            }
+
             stopBgm();
             const mySession = ++bgmSessionId;
             isBgmPlaying = true;
@@ -1498,6 +1639,7 @@
                 bgmAudioEl = new Audio(srcUrl);
                 bgmAudioEl.loop = true;
                 bgmAudioEl.volume = 0.55;
+                bgmUsingSynth = false;
                 bgmAudioEl.onerror = () => {
                     if (bgmSessionId === mySession && isBgmPlaying) {
                         startFallbackSynthBgm(trackKey, mySession);
@@ -1544,6 +1686,98 @@
             applyBgmTrack(track, true);
         }
 
+        // =========================================================
+        // 1B. 화면을 벗어나면 음악 정지 · 돌아오면 다시 재생
+        //   휴대폰에서 홈 버튼을 누르거나 다른 앱으로 전환하면, 브라우저는 화면만 감추고
+        //   <audio>는 계속 재생되어 광장 밖(카톡·유튜브)에서까지 음악이 흘렀다.
+        //   → 가려지는 순간 일시정지, 광장으로 돌아왔을 때만 이어서 재생한다.
+        //   (stopBgm과 달리 곡 위치·재생 의도를 기억해 두었다가 그대로 이어 붙인다)
+        // =========================================================
+        function pauseBgmWhileHidden() {
+            if (bgmHiddenPaused) return;
+            bgmHiddenPaused = true;
+            if (bgmAudioEl) {
+                try { bgmAudioEl.pause(); } catch (e) {}
+            }
+            if (bgmTimer) {
+                clearTimeout(bgmTimer);
+                bgmTimer = null;
+            }
+            // 오르골(신시사이저) 백업음도 예약된 음표까지 즉시 끊는다
+            bgmSessionId++;
+            try {
+                if (audioCtx && audioCtx.state === 'running') audioCtx.suspend();
+            } catch (e) {}
+        }
+
+        function resumeBgmFromHidden() {
+            if (!bgmHiddenPaused) return;
+            bgmHiddenPaused = false;
+            // 광장 밖(입장 화면·캐릭터 만들기)으로 돌아왔으면 소리를 내지 않는다
+            if (!isInWorldView()) return;
+            if (bgmUserMuted || window.appState.bgm === 'off') {
+                stopBgm();
+                return;
+            }
+            try {
+                if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            } catch (e) {}
+
+            // 가려진 동안 강사가 곡을 바꿨다면 그 곡으로 새로 켠다
+            if (bgmPendingTrack) {
+                const pending = bgmPendingTrack;
+                bgmPendingTrack = null;
+                applyBgmTrack(pending, true);
+                return;
+            }
+            if (!isBgmPlaying) return;   // 사용자가 이미 음악을 꺼 둠
+
+            const track = window.appState.bgm || 'xmas';
+            // 백업 오르골로 나오던 중이었으면 그 곡을 처음부터 다시 튼다
+            if (bgmUsingSynth || !bgmAudioEl) {
+                startFallbackSynthBgm(track, ++bgmSessionId);
+                return;
+            }
+            const mySession = bgmSessionId;
+            const playPromise = bgmAudioEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+                playPromise.catch((err) => {
+                    if (bgmSessionId !== mySession || !isBgmPlaying || bgmUserMuted) return;
+                    // 돌아온 직후 터치 없이는 재생이 막히는 기기에서는, 화면을 한 번 누를 때 이어서 튼다
+                    bgmNeedsGesture = true;
+                    startFallbackSynthBgm(track, ++bgmSessionId);
+                    if (typeof showToast === 'function') {
+                        showToast('🔊 배경음악을 켜려면 화면을 한 번 눌러 주세요', 3000);
+                    }
+                });
+            }
+        }
+
+        // 광장을 벗어날 때(앱 전환·홈 버튼·화면 잠금) → 음악 정지 + 렌더링 루프 정지
+        // 광장으로 돌아올 때 → 음악 재생 + 루프 재개
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) {
+                pauseBgmWhileHidden();
+                stopWorldLoop();
+                saveSessionState();
+            } else {
+                resumeBgmFromHidden();
+                startWorldLoopIfVisible();
+                saveSessionState(true);
+            }
+        });
+        // 앱을 완전히 가릴 때(백그라운드 전환·다른 화면으로 이동)도 같은 규칙 적용
+        window.addEventListener('pagehide', () => {
+            pauseBgmWhileHidden();
+            stopWorldLoop();
+            saveSessionState(true);
+        });
+        // 뒤로 가기로 되살아난 경우(bfcache)까지 포함해 복귀 시 재생·루프 재개
+        window.addEventListener('pageshow', () => {
+            resumeBgmFromHidden();
+            startWorldLoopIfVisible();
+        });
+
         function toggleBgm() {
             if (isBgmPlaying) {
                 // 학생이 직접 끄면 이후 강사 설정이 바뀌어도 음악을 되살리지 않는다
@@ -1584,24 +1818,31 @@
         function backToLogin() {
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-login').classList.remove('hidden');
+            // 이름 입력 화면으로 되돌아온 것은 처음부터 다시 시작하겠다는 뜻 → 자동 복귀 해제
+            clearSessionState();
         }
 
         function backToCustomize() {
             document.getElementById('step-world').classList.add('hidden');
             document.getElementById('step-character').classList.remove('hidden');
-            // 광장을 떠나 캐릭터 화면으로 돌아오면 배경음악을 멈춘다 (다시 입장하면 그때 이어서 재생)
+            // 광장을 떠나 캐릭터 화면으로 돌아오면 배경음악과 렌더링 루프를 멈춘다 (다시 입장하면 그때 이어서 재생)
             stopBgm();
+            stopWorldLoop();
+            saveSessionState(true);   // 캐릭터 화면에 머무는 중이었다고 저장
             checkOrientationGuard();
             renderPresetPreview();
         }
 
         function goHomeReset() {
             stopBgm();
+            stopWorldLoop();
             document.getElementById('step-world').classList.add('hidden');
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-login').classList.remove('hidden');
             updateLoginThumbnail(window.appState.theme);
             checkOrientationGuard();
+            // 사용자가 직접 나간 것이므로 새로고침해도 광장으로 자동 복귀하지 않는다
+            clearSessionState();
         }
 
         function toggleTeacherPanel() {
@@ -2101,6 +2342,20 @@
             drawInitialized = true;
             saveDrawSnapshot();
 
+            // 새로고침으로 되살린 그림 캐릭터는 그리기 캔버스에도 그대로 올려 두어
+            // 이어서 고쳐 그릴 수 있게 한다
+            if (window.appState.customMode === 'draw' && window.appState.restoredCustomDataUrl) {
+                const im = new Image();
+                im.onload = () => {
+                    if (!drawCtx || !drawCanvas) return;
+                    drawCtx.globalCompositeOperation = 'source-over';
+                    drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
+                    drawCtx.drawImage(im, 0, 0, drawCanvas.width, drawCanvas.height);
+                    saveDrawSnapshot();
+                };
+                im.src = window.appState.restoredCustomDataUrl;
+            }
+
             const getPos = (e) => {
                 const rect = drawCanvas.getBoundingClientRect();
                 const cx = e.touches ? e.touches[0].clientX : e.clientX;
@@ -2113,6 +2368,7 @@
 
             const startStroke = (e) => {
                 if (e.cancelable) e.preventDefault();
+                window.appState.drawTouched = true;   // 직접 그렸으니 되살린 그림보다 새 그림이 우선
                 const pos = getPos(e);
                 if (currentTool === 'fill') {
                     saveDrawSnapshot();
@@ -2166,6 +2422,7 @@
 
         function undoDraw() {
             if (!drawCanvas || drawHistory.length <= 1) return;
+            window.appState.drawTouched = true;
             drawHistory.pop();
             const prev = drawHistory[drawHistory.length - 1];
             const img = new Image();
@@ -2179,6 +2436,7 @@
 
         function clearDrawCanvas() {
             if (!drawCanvas) return;
+            window.appState.drawTouched = true;
             saveDrawSnapshot();
             drawCtx.globalCompositeOperation = 'source-over';
             drawCtx.clearRect(0, 0, drawCanvas.width, drawCanvas.height);
@@ -2430,12 +2688,109 @@
         }
 
         // 2D 무대 위에 은은한 비네팅(주변부 어둡게) 오버레이
+        // 그라디언트를 매 프레임 새로 만들면(1초에 30~120번) CPU를 잡아먹어 발열이 오른다.
+        // 캔버스 크기가 바뀔 때만 한 번 만들어 두고 계속 재사용한다.
+        let vigCache = null;
         function draw2DVignette(ctx, W, H) {
-            const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.18, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-            vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
-            vig.addColorStop(1, 'rgba(3, 6, 15, 0.28)');
-            ctx.fillStyle = vig;
+            if (!vigCache || vigCache.W !== W || vigCache.H !== H || vigCache.ctx !== ctx) {
+                const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.18, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+                vig.addColorStop(0, 'rgba(0, 0, 0, 0)');
+                vig.addColorStop(1, 'rgba(3, 6, 15, 0.28)');
+                vigCache = { W, H, ctx, grad: vig };
+            }
+            ctx.fillStyle = vigCache.grad;
             ctx.fillRect(0, 0, W, H);
+        }
+
+        // 나무에 매달린 소원 카드는 모양·색이 늘 같으므로 색·크기별로 한 번만 그려 두고
+        // 매 프레임 그림만 붙인다 (카드마다 shadowBlur를 걸면 GPU·CPU 부담이 매우 크다)
+        const wishCardSpriteCache = {};
+        function getWishCardSprite(palette, cardW, cardH) {
+            const key = `${palette.bg}|${palette.border}|${palette.text}|${cardW}x${cardH}`;
+            if (wishCardSpriteCache[key]) return wishCardSpriteCache[key];
+            const pad = 10;   // 후광 여유
+            const cv = document.createElement('canvas');
+            cv.width = Math.ceil(cardW + pad * 2);
+            cv.height = Math.ceil(cardH + pad * 2);
+            const c = cv.getContext('2d');
+            c.translate(cv.width / 2, cv.height / 2);
+            c.shadowColor = palette.bg;
+            c.shadowBlur = 10;
+            c.fillStyle = palette.bg;
+            c.strokeStyle = palette.border;
+            c.lineWidth = 1.6;
+            c.beginPath();
+            c.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 4);
+            c.fill();
+            c.shadowBlur = 0;
+            c.stroke();
+            c.fillStyle = palette.text;
+            c.font = 'bold 9px sans-serif';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText('★', 0, 1);
+            wishCardSpriteCache[key] = cv;
+            return cv;
+        }
+
+        // 풍등도 모양·글이 매 프레임 똑같으므로 한 번만 오프스크린에 그려 두고 그림만 올린다.
+        // (매 프레임 createRadialGradient·createLinearGradient·measureText·글자 그리기를 하던 부분)
+        function getLanternSprite(l) {
+            // 풍등의 글·이름은 떠 있는 동안 바뀌지 않으므로 한 번 만들면 그대로 쓴다
+            if (l._sprite) return l._sprite;
+            const wrapped = wrapWishLines(l.text, 10);
+            const lines = [`[${l.author}]`, ...wrapped];
+
+            const meas = document.createElement('canvas').getContext('2d');
+            meas.font = 'bold 11px "Noto Sans KR", sans-serif';
+            const boxW = Math.max(64, ...lines.map(str => meas.measureText(str).width + 16));
+            const lineH = 14;
+            const boxH = lines.length * lineH + 8;
+
+            const padX = 46;                  // 후광 반지름 38 + 여유
+            const cv = document.createElement('canvas');
+            cv.width = Math.ceil(boxW + padX * 2);
+            cv.height = Math.ceil(38 + 22 + boxH + 14);
+            const c = cv.getContext('2d');
+            c.translate(cv.width / 2, 38);    // (0,0) = 풍등 중심
+
+            // 따뜻한 빛 후광
+            const glow = c.createRadialGradient(0, 0, 4, 0, 0, 38);
+            glow.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
+            glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
+            c.fillStyle = glow;
+            c.beginPath();
+            c.arc(0, 0, 38, 0, Math.PI * 2);
+            c.fill();
+
+            // 풍등 몸체
+            const bodyGrad = c.createLinearGradient(0, -18, 0, 18);
+            bodyGrad.addColorStop(0, '#fef08a');
+            bodyGrad.addColorStop(0.5, '#fbbf24');
+            bodyGrad.addColorStop(1, '#ea580c');
+            c.fillStyle = bodyGrad;
+            c.beginPath();
+            c.roundRect(-13, -17, 26, 34, 7);
+            c.fill();
+
+            // 소원 텍스트 카드
+            c.fillStyle = 'rgba(5, 8, 17, 0.86)';
+            c.strokeStyle = 'rgba(251, 191, 36, 0.75)';
+            c.lineWidth = 1.2;
+            c.beginPath();
+            c.roundRect(-boxW / 2, 22, boxW, boxH, 8);
+            c.fill();
+            c.stroke();
+
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            lines.forEach((str, i) => {
+                c.fillStyle = i === 0 ? '#fde047' : '#ffffff';
+                c.fillText(str, 0, 26 + lineH * (i + 0.5));
+            });
+
+            l._sprite = cv;
+            return cv;
         }
 
         // 배경 PNG가 아직 로딩되지 않았거나 실패했을 때 그리는 고화질 벡터 소원 나무 무대
@@ -2879,24 +3234,9 @@
                 ctx.lineTo(0, -cardH / 2);
                 ctx.stroke();
 
-                // 은은한 파스텔 후광 + 태그 본체
-                ctx.shadowColor = palette.bg;
-                ctx.shadowBlur = 10;
-                ctx.fillStyle = palette.bg;
-                ctx.strokeStyle = palette.border;
-                ctx.lineWidth = 1.6;
-                ctx.beginPath();
-                ctx.roundRect(-cardW / 2, -cardH / 2, cardW, cardH, 4);
-                ctx.fill();
-                ctx.stroke();
-
-                // 카드 위 작은 별 포인트
-                ctx.shadowBlur = 0;
-                ctx.fillStyle = palette.text;
-                ctx.font = 'bold 9px sans-serif';
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                ctx.fillText('★', 0, 1);
+                // 준비된 카드 그림(파스텔 후광 + 태그 본체 + 별) 붙이기
+                const cardSprite = getWishCardSprite(palette, cardW, cardH);
+                ctx.drawImage(cardSprite, -cardSprite.width / 2, -cardSprite.height / 2);
                 ctx.restore();
 
                 renderedTreeCardHitboxes.push({ wish: w, cx, cy, w: cardW, h: cardH });
@@ -3037,52 +3377,8 @@
                 const lx = bgRect.dx + l.nx * bgRect.dw + sway;
                 const ly = bgRect.dy + l.ny * bgRect.dh;
 
-                ctx.save();
-                ctx.translate(lx, ly);
-
-                // 따뜻한 빛 후광
-                const glow = ctx.createRadialGradient(0, 0, 4, 0, 0, 38);
-                glow.addColorStop(0, 'rgba(253, 224, 71, 0.65)');
-                glow.addColorStop(1, 'rgba(251, 146, 60, 0)');
-                ctx.fillStyle = glow;
-                ctx.beginPath();
-                ctx.arc(0, 0, 38, 0, Math.PI * 2);
-                ctx.fill();
-
-                // 풍등 몸체
-                const bodyGrad = ctx.createLinearGradient(0, -18, 0, 18);
-                bodyGrad.addColorStop(0, '#fef08a');
-                bodyGrad.addColorStop(0.5, '#fbbf24');
-                bodyGrad.addColorStop(1, '#ea580c');
-                ctx.fillStyle = bodyGrad;
-                ctx.beginPath();
-                ctx.roundRect(-13, -17, 26, 34, 7);
-                ctx.fill();
-
-                // 자동 줄바꿈 소원 텍스트 카드
-                const wrapped = wrapWishLines(l.text, 10);
-                const lines = [`[${l.author}]`, ...wrapped];
-                ctx.font = 'bold 11px "Noto Sans KR", sans-serif';
-                const boxW = Math.max(64, ...lines.map(str => ctx.measureText(str).width + 16));
-                const lineH = 14;
-                const boxH = lines.length * lineH + 8;
-
-                ctx.fillStyle = 'rgba(5, 8, 17, 0.86)';
-                ctx.strokeStyle = 'rgba(251, 191, 36, 0.75)';
-                ctx.lineWidth = 1.2;
-                ctx.beginPath();
-                ctx.roundRect(-boxW / 2, 22, boxW, boxH, 8);
-                ctx.fill();
-                ctx.stroke();
-
-                ctx.textAlign = 'center';
-                ctx.textBaseline = 'middle';
-                lines.forEach((str, idx) => {
-                    ctx.fillStyle = idx === 0 ? '#fde047' : '#ffffff';
-                    ctx.fillText(str, 0, 26 + lineH * (idx + 0.5));
-                });
-
-                ctx.restore();
+                const sprite = getLanternSprite(l);
+                ctx.drawImage(sprite, Math.round(lx - sprite.width / 2), Math.round(ly - 38));
             });
         }
 
@@ -3445,9 +3741,19 @@
                 const initSize = getWorldViewportSize();
                 camera = new THREE.PerspectiveCamera(48, initSize.w / initSize.h, 0.1, 200);
 
-                renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+                // 발열·배터리 최적화
+                //  · preserveDrawingBuffer를 끄면 WebGL이 매 프레임 화면을 복사하지 않는다
+                //    (기념사진은 captureWorldSnapshot에서 바로 render 후 toDataURL로 떠서 그대로 동작)
+                //  · 고해상도(레티나) 폰에서는 계단 현상이 이미 안 보이므로 안티엘리어싱을 끈다
+                //  · 픽셀 비율도 1.6으로 낱춰 작은 화면에서 GPU가 채우는 픽셀 수를 줄인다
+                const dprRaw = window.devicePixelRatio || 1;
+                renderer = new THREE.WebGLRenderer({
+                    antialias: dprRaw < 2,
+                    preserveDrawingBuffer: false,
+                    powerPreference: 'high-performance'
+                });
                 renderer.setSize(initSize.w, initSize.h, false);
-                renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+                renderer.setPixelRatio(Math.min(dprRaw, isTouchDevice() ? 1.6 : 2));
                 container.innerHTML = '';
                 container.appendChild(renderer.domElement);
 
@@ -3603,9 +3909,55 @@
         // 통합 메인 애니메이션 루프 (2.5D & 3D 공통 이동/풍등 + 모드별 렌더링)
         // =========================================================
         let isMainLoopStarted = false;
+        let lastLoopTime = performance.now();
+        let lastFrameDrawAt = 0;
+
+        // 휴대폰(터치 기기)은 30fps, PC는 60fps로 프레임 상한을 둔다.
+        // 120Hz 화면에서도 걷기·풍등은 느린 움직임이라 30fps로도 충분히 부드럽고,
+        // 매 프레임 전체 화면을 다시 그리며 생기던 GPU 사용·발열은 절반 아래로 줄어든다.
+        function isTouchDevice() {
+            try { return !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); }
+            catch (e) { return false; }
+        }
+
+        let cachedFrameIntervalMs = 0;
+        function getFrameIntervalMs() {
+            if (!cachedFrameIntervalMs) {
+                const small = Math.min(window.innerWidth, window.innerHeight) < 820;
+                cachedFrameIntervalMs = (isTouchDevice() || small) ? 33 : 16;
+            }
+            return cachedFrameIntervalMs;
+        }
+        // 화면이 돌아가거나 창 크기가 바뀔 때만 프레임 상한을 다시 계산한다
+        window.addEventListener('resize', () => { cachedFrameIntervalMs = 0; });
+        window.addEventListener('orientationchange', () => { cachedFrameIntervalMs = 0; });
+
+        function startWorldLoop() {
+            if (isMainLoopStarted) return;
+            isMainLoopStarted = true;
+            lastLoopTime = performance.now();
+            lastFrameDrawAt = 0;
+            requestAnimationFrame(unifiedWorldLoop);
+        }
+
+        function stopWorldLoop() {
+            isMainLoopStarted = false;
+        }
+
+        // 광장이 열려 있고 화면이 보일 때만 루프를 다시 돌린다
+        function startWorldLoopIfVisible() {
+            if (document.hidden || !isInWorldView()) return;
+            startWorldLoop();
+        }
 
         function enterStreetWorld() {
-            if (window.appState.customMode === 'draw' && drawCanvas) {
+            if (window.appState.customMode === 'draw' && window.appState.restoredCustomDataUrl && !window.appState.drawTouched) {
+                // 새로고침 전에 그려 둔 캐릭터를 그대로 되살린다 (이번에 새로 그렸으면 아래에서 새 그림 사용)
+                window.appState.customDataUrl = window.appState.restoredCustomDataUrl;
+                const img = new Image();
+                img.src = window.appState.customDataUrl;
+                myPlayer.customImg = img;
+            } else if (window.appState.customMode === 'draw' && drawCanvas) {
                 window.appState.customDataUrl = drawCanvas.toDataURL('image/png');
                 const img = new Image();
                 img.src = window.appState.customDataUrl;
@@ -3615,6 +3967,7 @@
             }
 
             window.appState.enteredAt = Date.now();
+            document.getElementById('step-login').classList.add('hidden');
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-world').classList.remove('hidden');
 
@@ -3638,12 +3991,18 @@
             applyRenderModeSwitch(window.appState.renderMode || '2.5d');
 
             // 입장 전에는 조용히 곡 정보만 기억해 두었으므로, 광장에 들어온 지금 처음 배경음악을 켠다
-            startWorldBgmIfNeeded();
-
-            if (!isMainLoopStarted) {
-                isMainLoopStarted = true;
-                requestAnimationFrame(unifiedWorldLoop);
+            if (autoRestoredSession) {
+                // 새로고침으로 되살아난 입장은 사용자 터치가 없어 브라우저가 소리를 막는다 →
+                // 첫 터치(installAudioUnlockOnce) 순간에 이어서 재생한다
+                autoRestoredSession = false;
+                if (!bgmUserMuted && window.appState.bgm !== 'off') bgmNeedsGesture = true;
+            } else {
+                startWorldBgmIfNeeded();
             }
+
+            startWorldLoop();
+            // 새로고침·탭 종료로 날아가지 않게 입장 상태를 바로 저장해 둔다
+            saveSessionState(true);
 
             if (typeof window.syncMyPlayerToCloud === 'function') {
                 window.syncMyPlayerToCloud({
@@ -3786,12 +4145,24 @@
             window.lanterns.push(item);
         }
 
-        let lastLoopTime = performance.now();
         function unifiedWorldLoop(now) {
+            // 화면이 가려졌거나(홈 버튼·다른 앱 전환·화면 잠금) 광장 밖이면 루프를 멈춘다 → CPU·배터리·발열 절약
+            if (!isMainLoopStarted) return;
+            if (document.hidden || !isInWorldView()) {
+                stopWorldLoop();
+                return;
+            }
+            // 화면 주사율(60·120Hz)과 무관하게 정해진 프레임 간격보다 자주 그리지 않는다
+            if (now - lastFrameDrawAt < getFrameIntervalMs() - 2) {
+                requestAnimationFrame(unifiedWorldLoop);
+                return;
+            }
+            lastFrameDrawAt = now;
+
             const dt = Math.min(0.05, (now - lastLoopTime) / 1000);
             lastLoopTime = now;
 
-            if (!document.getElementById('step-world').classList.contains('hidden')) {
+            {   // 광장 화면이 열려 있을 때만 (위에서 확인함)
                 const theme = window.appState.theme || 'christmas';
                 const cfg = THEME_LAYOUT_CONFIG[theme] || THEME_LAYOUT_CONFIG.christmas;
 
@@ -3875,7 +4246,7 @@
                 }
             }
 
-            requestAnimationFrame(unifiedWorldLoop);
+            if (isMainLoopStarted) requestAnimationFrame(unifiedWorldLoop);
         }
 
         // =========================================================
