@@ -614,7 +614,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, writeBatch } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.appState = window.appState || {
             userId: 'user_' + Math.random().toString(36).substring(2, 10),
@@ -770,6 +770,8 @@
                 // 4. 소원 나무 카드 실시간 동기화
                 const treeWishesCol = collection(db, 'artifacts', appId, 'public', 'data', 'tree_wishes');
                 onSnapshot(treeWishesCol, (snap) => {
+                    // 소원초기화가 서버 삭제를 마칠 때까지는 스냅샷으로 예전 목록을 되살리지 않는다
+                    if (window.__wishesResetting) return;
                     const list = [];
                     snap.forEach((d) => {
                         list.push({ docId: d.id, ...d.data() });
@@ -857,16 +859,75 @@
             } catch (e) {}
         };
 
-        window.clearCloudTreeWishes = async function() {
-            if (!window.appState.isFirebaseReady || !db) return;
-            try {
-                const copy = [...window.treeWishes];
-                for (const item of copy) {
-                    if (item.docId) {
-                        await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'tree_wishes', item.docId));
-                    }
+        // -------------------------------------------------------------
+        // 소원 전체 삭제(🌳 소원초기화)
+        // 예전 구현은 화면 쪽 clearTreeWishes()가 window.treeWishes를 먼저 빈 배열로 만든 뒤
+        // 이 함수를 불렀고, 여기서는 그 빈 배열을 복사해서 돌았기 때문에 Firestore 문서가
+        // 단 한 개도 지워지지 않았다. 화면만 잠깐 비어 보이고, 새 소원을 올려 스냅샷이 다시
+        // 도착하는 순간 서버에 남아 있던 예전 소원이 전부 되살아났다.
+        // 이제는 메모리 목록이 아니라 서버에서 직접 읽어(tree_wishes + wishes 두 컬렉션)
+        // batch로 지우고, 남은 문서가 있는지 다시 읽어 확인한다.
+        // -------------------------------------------------------------
+        const WISH_COLLECTION_NAMES = ['tree_wishes', 'wishes'];
+
+        async function wipeWishCollection(name) {
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', name);
+            let deleted = 0;
+            for (let round = 0; round < 4; round++) {
+                const snap = await getDocs(colRef);
+                if (snap.empty) break;
+                const docs = snap.docs;
+                // Firestore batch 한도(500)보다 여유 있게 400개씩 끊어서 지운다
+                for (let i = 0; i < docs.length; i += 400) {
+                    const chunk = docs.slice(i, i + 400);
+                    const batch = writeBatch(db);
+                    chunk.forEach((d) => batch.delete(d.ref));
+                    await batch.commit();
+                    deleted += chunk.length;
                 }
+                // 커밋이 서버에 반영될 시간을 준 뒤 남은 문서를 다시 확인한다
+                await new Promise((r) => setTimeout(r, 150));
+            }
+            const left = await getDocs(colRef);
+            return { deleted, remaining: left.size };
+        }
+
+        // 남아 있는 소원을 서버 기준으로 다시 그린다(초기화가 일부 실패했을 때 화면을 진실에 맞춤)
+        window.reloadTreeWishesFromServer = async function() {
+            if (!db) return;
+            try {
+                const snap = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', 'tree_wishes'));
+                const list = [];
+                snap.forEach((d) => { list.push({ docId: d.id, ...d.data() }); });
+                list.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+                window.treeWishes = list;
+                if (typeof window.rebuild3DTreeOrnaments === 'function') window.rebuild3DTreeOrnaments();
             } catch (e) {}
+        };
+
+        // 기존 이름(clearCloudTreeWishes)은 다른 곳에서 부를 수 있으므로 그대로 남겨 둔다
+        window.clearCloudTreeWishes = window.clearCloudWishes = async function() {
+            if (!db || !window.appState.isFirebaseReady) {
+                return { ok: false, reason: 'offline', total: 0, remaining: 0, error: null };
+            }
+            let total = 0;
+            let remaining = 0;
+            let error = null;
+            for (const name of WISH_COLLECTION_NAMES) {
+                try {
+                    const r = await wipeWishCollection(name);
+                    total += r.deleted;
+                    remaining += r.remaining;
+                } catch (e) {
+                    // 한 컬렉션이 실패해도 다른 컬렉션 삭제는 계속 진행한다
+                    error = (e && e.code) ? String(e.code) : String(e && e.message || e);
+                    try {
+                        const left = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', name));
+                        remaining += left.size;
+                    } catch (e2) {}
+                }
+            }
+            return { ok: !error && remaining === 0, total, remaining, error };
         };
 
         window.publishChatToCloud = async function(chatId, author, role, text, avatarInfo) {
@@ -1439,13 +1500,63 @@
             }
         }
 
+        // 소원초기화: 화면(3D 나무 카드 · 2.5D 카드 · 풍등)과 서버 문서를 함께 비운다.
+        // 중요: 화면 배열을 먼저 비우더라도, 서버 삭제는 반드시 "지우기 전" 목록이 아니라
+        // 서버 컬렉션 자체를 대상으로 해야 한다(그래서 삭제는 window.clearCloudWishes가 전담).
         function clearTreeWishes() {
+            if (window.__wishesResetting) return;
+
+            const shown = (window.treeWishes || []).length;
+            const countText = shown > 0 ? `나무와 하늘에 걸린 소원 ${shown}개를 ` : '나무와 하늘에 남아 있는 소원을 모두 ';
+            if (typeof window.confirm === 'function' && !window.confirm(`${countText}모두 지울까요?\n학생들이 올린 소원이 전부 사라지고 되돌릴 수 없어요.`)) return;
+
+            // 1) 화면에서 먼저 치운다
+            window.__wishesResetting = true;
+            // 서버 응답이 오지 않아도 화면이 영영 막히지 않게 안전장치
+            const safetyTimer = setTimeout(() => { window.__wishesResetting = false; }, 20000);
             window.treeWishes = [];
+            renderedTreeCardHitboxes = [];
             hideWishTooltip();
+            clearAllLanterns();
             rebuild3DTreeOrnaments();
-            if (typeof window.clearCloudTreeWishes === 'function') {
-                window.clearCloudTreeWishes();
+
+            if (typeof showToast === 'function') showToast('🌳 소원을 지우는 중...', 60000);
+
+            // 2) 서버(Firestore)에서 실제로 지운다
+            if (typeof window.clearCloudWishes !== 'function') {
+                clearTimeout(safetyTimer);
+                window.__wishesResetting = false;
+                if (typeof showToast === 'function') showToast('서버에 연결된 뒤에 소원을 지울 수 있어요. 잠시 뒤 다시 눌러 주세요.', 6000);
+                return;
             }
+
+            window.clearCloudWishes().then((res) => {
+                clearTimeout(safetyTimer);
+                window.__wishesResetting = false;
+                if (!res || res.reason === 'offline') {
+                    if (typeof window.reloadTreeWishesFromServer === 'function') window.reloadTreeWishesFromServer();
+                    if (typeof showToast === 'function') showToast('서버에 연결되지 않아 소원을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.', 7000);
+                    return;
+                }
+                if (res.ok) {
+                    window.treeWishes = [];
+                    rebuild3DTreeOrnaments();
+                    if (typeof showToast === 'function') showToast(res.total > 0 ? `🌳 소원 ${res.total}개를 모두 지웠어요` : '🌳 지울 소원이 없었어요', 4000);
+                } else {
+                    // 일부가 남았으면 화면을 서버 상태에 맞춰 다시 그려서, 남은 소원을 숨기지 않는다
+                    if (typeof window.reloadTreeWishesFromServer === 'function') window.reloadTreeWishesFromServer();
+                    if (typeof showToast === 'function') {
+                        showToast(res.remaining > 0
+                            ? `소원을 다 지우지 못했어요(남은 ${res.remaining}개). 잠시 뒤 🌳 소원초기화를 한 번 더 눌러 주세요.`
+                            : '서버 응답이 잠시 불안정했어요. 🌳 소원초기화를 한 번 더 눌러 확인해 주세요.', 8000);
+                    }
+                }
+            }).catch(() => {
+                clearTimeout(safetyTimer);
+                window.__wishesResetting = false;
+                if (typeof window.reloadTreeWishesFromServer === 'function') window.reloadTreeWishesFromServer();
+                if (typeof showToast === 'function') showToast('소원을 지우지 못했어요. 잠시 뒤 다시 눌러 주세요.', 7000);
+            });
         }
 
         // =========================================================
@@ -3140,6 +3251,16 @@
                     entity.meshGroup.userData.leftArm.rotation.x = -Math.sin(phase) * 0.45 * blend;
                     entity.meshGroup.userData.rightArm.rotation.x = Math.sin(phase) * 0.45 * blend;
                 }
+            }
+        }
+
+        // 화면에 떠 있는 소원 풍등을 모두 지운다(초기화·테마 전환용)
+        function clearAllLanterns() {
+            if (Array.isArray(window.lanterns)) {
+                window.lanterns.forEach(l => {
+                    if (l && l.meshGroup && lanternGroup) lanternGroup.remove(l.meshGroup);
+                });
+                window.lanterns.length = 0;
             }
         }
 
