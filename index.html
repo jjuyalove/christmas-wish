@@ -473,7 +473,7 @@
                 <button type="button" id="login-switch-room-btn" onclick="goHomeReset()" class="hover:text-amber-300 underline underline-offset-2">
                     수업 바꾸기
                 </button>
-                <span class="text-slate-600">|</span>
+                <span id="login-links-sep" class="text-slate-600 hidden">|</span>
                 <button type="button" id="login-teacher-link" onclick="switchToTeacherGate()" class="hover:text-amber-300 underline underline-offset-2 hidden">
                     선생님이신가요?
                 </button>
@@ -6668,7 +6668,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-28-5';
+        const APP_BUILD = '2026-11-28-6';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
