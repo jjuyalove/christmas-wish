@@ -2564,7 +2564,8 @@
                 border: isMe ? '#ffffff' : 'rgba(255,255,255,0.25)',
                 worldHeight: 0.56 * baseScale
             });
-            nameSprite.position.y = 3.35 * baseScale;
+            // 이름표는 머리·모자 위로 충분히 띄워 실루엣을 가리지 않게 한다
+            nameSprite.position.y = 3.9 * baseScale;
             root.add(nameSprite);
 
             root.userData.bodyContainer = bodyContainer;
