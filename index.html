@@ -736,6 +736,7 @@
             } catch (e) { return ''; }
         })();
         const appId = APP_OVERRIDE || (typeof __app_id !== 'undefined' ? __app_id : 'christmas-wish-street-default');
+        window.__appOverride = APP_OVERRIDE;
 
         window.remotePlayers = {};
         window.lanterns = [];
@@ -2007,6 +2008,11 @@
                 if (el) el.classList.add('hidden');
             });
             gate.classList.remove('hidden');
+            // 들어올 때는 두 입력 패널을 접어 둔다(직전에 열어 둔 상태가 남지 않게)
+            const createPanel = document.getElementById('room-create-panel');
+            const joinPanel = document.getElementById('room-join-panel');
+            if (createPanel && !focusPanel) createPanel.classList.add('hidden');
+            if (joinPanel && !focusPanel) joinPanel.classList.add('hidden');
             renderRoomRecentList();
             const online = !!window.__cloudOnline;
             if (!online) {
@@ -4974,6 +4980,8 @@
             u.hash = '';
             if (roomId) u.searchParams.set('room', roomId);
             u.searchParams.set('mode', 'student');
+            // 시험용 공간(?app=test-...)에서 시험할 때는 그 표시도 함께 넘겨 같은 공간으로 들어가게 한다
+            if (window.__appOverride) u.searchParams.set('app', window.__appOverride);
             return u.toString();
         }
 

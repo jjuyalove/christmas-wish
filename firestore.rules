@@ -58,7 +58,8 @@ service cloud.firestore {
       // 새 수업 만들기: 만든 사람이 곧 첫 강사
       allow create: if signedIn()
         && request.resource.data.ownerUid == request.auth.uid
-        && request.resource.data.teacherUids == [request.auth.uid]
+        && request.resource.data.teacherUids.size() == 1
+        && request.auth.uid in request.resource.data.teacherUids
         && request.resource.data.title is string
         && request.resource.data.title.size() >= 1
         && request.resource.data.title.size() <= 120          // UTF-8 바이트 기준(한글 40자)
