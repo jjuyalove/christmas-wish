@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
     <!-- 스마트폰 "홈 화면에 추가" 시 주소창 없는 앱처럼 실행되도록 하는 설정 -->
     <meta name="theme-color" content="#070b16">
     <meta name="mobile-web-app-capable" content="yes">
@@ -191,14 +191,11 @@
                 let h = Math.round(window.innerHeight);
                 const vv = window.visualViewport;
                 if (vv && vv.width && vv.height) {
-                    // 소프트 키보드가 올라와 화면이 크게 줄어든 경우에는 기존 높이를 유지한다
-                    const keyboardOpen = vv.height < window.innerHeight * 0.72;
-                    if (!keyboardOpen) {
-                        w = Math.round(vv.width);
-                        h = Math.round(vv.height);
-                    }
+                    // 주소창·키보드가 차지한 만큼을 뺀 실제 보이는 영역을 따른다
+                    w = Math.round(vv.width);
+                    h = Math.round(vv.height);
                 }
-                if (!w || !h) return;
+                if (!w || !h || h < 120) return;
                 if (Math.abs(h - lastH) < 2 && Math.abs(w - lastW) < 2) return;
                 lastH = h;
                 lastW = w;
