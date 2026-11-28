@@ -2277,9 +2277,13 @@
                 const tw = ctx.measureText(p.name).width + 14;
                 const tagH = isMobile ? 16 : 18;
                 const shadowBottom = py + 2 + 6 * baseCharScale;
-                let tagCenterY = shadowBottom + 3 + tagH / 2;
-                // 화면 아래로 넘치면 잘리지 않도록 살짝 위로 올린다
-                if (tagCenterY + tagH / 2 > H - 4) tagCenterY = H - 4 - tagH / 2;
+                const uiSafeBottom = H - 58; // 화면 아래 '소원 / 채팅' 버튼 영역을 피한다
+                let tagTop = shadowBottom + 3;
+                if (tagTop + tagH > uiSafeBottom) {
+                    // 맨 앞줄처럼 발밑 공간이 없으면 머리 위로 올려 이름이 버튼에 가리지 않게 한다
+                    tagTop = py - 84 * baseCharScale - tagH - 2;
+                }
+                const tagCenterY = tagTop + tagH / 2;
                 const tagCenterX = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, px));
                 ctx.fillStyle = p.isMe ? '#facc15' : 'rgba(5, 8, 17, 0.85)';
                 if (p.isMe) {
