@@ -913,14 +913,23 @@
         // 기존 이름(clearCloudTreeWishes)은 다른 곳에서 부를 수 있으므로 그대로 남겨 둔다
         window.clearCloudTreeWishes = window.clearCloudWishes = async function() {
             if (!db || !window.appState.isFirebaseReady) {
-                return { ok: false, reason: 'offline', total: 0, remaining: 0, error: null };
+                return { ok: false, reason: 'offline', total: 0, remaining: 0, error: null, treeDeleted: 0, lanternDeleted: 0 };
             }
             let total = 0;
             let remaining = 0;
             let error = null;
+            // 컬렉션별 삭제 수를 따로 센다.
+            // 소원 하나를 올리면 나무 쪽(tree_wishes)과 하늘 풍등 쪽(wishes)에 1건씩 함께 저장되므로,
+            // 두 수를 더한 total은 사용자가 센 소원 개수의 2배가 된다. 화면 안내에는 나무 소원 수를 쓴다.
+            const deletedByCollection = {};
+            const remainingByCollection = {};
             for (const name of WISH_COLLECTION_NAMES) {
+                deletedByCollection[name] = 0;
+                remainingByCollection[name] = 0;
                 try {
                     const r = await wipeWishCollection(name);
+                    deletedByCollection[name] = r.deleted;
+                    remainingByCollection[name] = r.remaining;
                     total += r.deleted;
                     remaining += r.remaining;
                 } catch (e) {
@@ -928,11 +937,22 @@
                     error = (e && e.code) ? String(e.code) : String(e && e.message || e);
                     try {
                         const left = await getDocs(collection(db, 'artifacts', appId, 'public', 'data', name));
+                        remainingByCollection[name] = left.size;
                         remaining += left.size;
                     } catch (e2) {}
                 }
             }
-            return { ok: !error && remaining === 0, total, remaining, error };
+            return {
+                ok: !error && remaining === 0,
+                total,
+                remaining,
+                error,
+                deletedByCollection,
+                remainingByCollection,
+                treeDeleted: deletedByCollection['tree_wishes'] || 0,
+                lanternDeleted: deletedByCollection['wishes'] || 0,
+                remainingTree: remainingByCollection['tree_wishes'] || 0
+            };
         };
 
         window.publishChatToCloud = async function(chatId, author, role, text, avatarInfo) {
@@ -1589,8 +1609,9 @@
         function clearTreeWishes() {
             if (window.__wishesResetting) return;
 
+            // 확인창의 숫자와 완료 안내의 숫자가 같아야 하므로, 둘 다 "나무에 걸린 소원"(tree_wishes) 기준으로 센다.
             const shown = (window.treeWishes || []).length;
-            const countText = shown > 0 ? `나무와 하늘에 걸린 소원 ${shown}개를 ` : '나무와 하늘에 남아 있는 소원을 모두 ';
+            const countText = shown > 0 ? `소원 ${shown}개를 ` : '남아 있는 소원을 ';
             if (typeof window.confirm === 'function' && !window.confirm(`${countText}모두 지울까요?\n학생들이 올린 소원이 전부 사라지고 되돌릴 수 없어요.`)) return;
 
             // 1) 화면에서 먼저 치운다
@@ -1624,13 +1645,32 @@
                 if (res.ok) {
                     window.treeWishes = [];
                     rebuild3DTreeOrnaments();
-                    if (typeof showToast === 'function') showToast(res.total > 0 ? `🌳 소원 ${res.total}개를 모두 지웠어요` : '🌳 지울 소원이 없었어요', 4000);
+                    // 확인창에서 보여준 소원 수를 그대로 다시 써서, 묻는 숫자와 결과 숫자가 절대 어긋나지 않게 한다.
+                    // 예전에는 두 컬렉션 삭제 수를 더한 값을 띄워 "1개를 지울까요" → "2개를 지웠어요"가 됐다.
+                    const treeDeleted = Number(res.treeDeleted) || 0;
+                    const lanternDeleted = Number(res.lanternDeleted) || 0;
+                    const wishCount = shown > 0 ? shown : treeDeleted;
+                    let doneMsg;
+                    if (wishCount > 0) {
+                        doneMsg = `🌳 소원 ${wishCount}개를 모두 지웠어요`;
+                    } else if (lanternDeleted > 0) {
+                        // 나무에는 없이 하늘 풍등 기록만 서버에 남아 있던 경우
+                        doneMsg = `🏮 하늘에 남아 있던 풍등 ${lanternDeleted}개를 지웠어요`;
+                    } else {
+                        doneMsg = '🌳 지울 소원이 없었어요';
+                    }
+                    if (typeof showToast === 'function') showToast(doneMsg, 4000);
                 } else {
                     // 일부가 남았으면 화면을 서버 상태에 맞춰 다시 그려서, 남은 소원을 숨기지 않는다
                     if (typeof window.reloadTreeWishesFromServer === 'function') window.reloadTreeWishesFromServer();
                     if (typeof showToast === 'function') {
+                        // 남은 개수도 소원 기준으로 세야 확인창·완료 안내와 숫자가 맞는다.
+                        // (두 컬렉션의 남은 문서를 더하면 같은 소원이 두 번 세진다)
+                        const remainingTree = Number(res.remainingTree) || 0;
                         showToast(res.remaining > 0
-                            ? `소원을 다 지우지 못했어요(남은 ${res.remaining}개). 잠시 뒤 🌳 소원초기화를 한 번 더 눌러 주세요.`
+                            ? (remainingTree > 0
+                                ? `소원을 다 지우지 못했어요(남은 ${remainingTree}개). 잠시 뒤 🌳 소원초기화를 한 번 더 눌러 주세요.`
+                                : `소원 기록 일부가 서버에 남아 있어요(남은 ${res.remaining}건). 잠시 뒤 🌳 소원초기화를 한 번 더 눌러 주세요.`)
                             : '서버 응답이 잠시 불안정했어요. 🌳 소원초기화를 한 번 더 눌러 확인해 주세요.', 8000);
                     }
                 }
