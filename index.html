@@ -614,7 +614,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, setDoc, deleteDoc, collection, onSnapshot, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.appState = window.appState || {
             userId: 'user_' + Math.random().toString(36).substring(2, 10),
@@ -719,36 +719,36 @@
                 }, () => {});
 
                 // 2. 방 설정(무대방식 & 테마 & BGM & 가상친구) 실시간 동기화
+                //    실제 적용은 화면 스크립트의 window.applyRoomConfig 한 곳에서 처리한다.
+                //    (강사 화면과 학생 화면이 같은 함수로 그려지므로 테마·배경음악이 똑같이 바뀐다)
                 const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'roomConfig', 'main');
                 onSnapshot(roomRef, (docSnap) => {
                     if (!docSnap.exists()) return;
-                    const cfg = docSnap.data();
-                    if (cfg.renderMode && cfg.renderMode !== window.appState.renderMode) {
-                        window.appState.renderMode = cfg.renderMode;
-                        const rSel = document.getElementById('render-mode-select');
-                        if (rSel) rSel.value = cfg.renderMode;
-                        if (typeof window.applyRenderModeSwitch === 'function') window.applyRenderModeSwitch(cfg.renderMode);
-                    }
-                    if (cfg.theme && cfg.theme !== window.appState.theme) {
-                        window.appState.theme = cfg.theme;
-                        const tSel = document.getElementById('theme-select');
-                        if (tSel) tSel.value = cfg.theme;
-                        if (typeof window.updateLoginThumbnail === 'function') window.updateLoginThumbnail(cfg.theme);
-                        if (typeof window.rebuild3DEnvironment === 'function') window.rebuild3DEnvironment(cfg.theme);
-                    }
-                    if (cfg.bgm && (cfg.bgm !== window.appState.bgm || (cfg.bgmSeq && cfg.bgmSeq !== window.appState.bgmSeq))) {
-                        window.appState.bgm = cfg.bgm;
-                        window.appState.bgmSeq = cfg.bgmSeq || 0;
-                        const bSel = document.getElementById('bgm-select');
-                        if (bSel) bSel.value = cfg.bgm;
-                        if (typeof window.applyBgmTrack === 'function') window.applyBgmTrack(cfg.bgm, true);
-                    }
-                    if (typeof cfg.showAiFriends === 'boolean' && cfg.showAiFriends !== window.appState.showAiFriends) {
-                        window.appState.showAiFriends = cfg.showAiFriends;
-                        if (typeof window.updateAiButtonUI === 'function') window.updateAiButtonUI();
-                        if (typeof window.updateParticipantCount === 'function') window.updateParticipantCount();
+                    if (typeof window.applyRoomConfig === 'function') {
+                        window.applyRoomConfig(docSnap.data(), { fromRemote: true });
                     }
                 }, () => {});
+
+                // 실시간 채널이 끊긴 채로 남아 있으면(학교 와이파이·화면 꺼짐 등) 다시 한 번 직접 읽어 보정한다
+                window.resyncRoomConfigFromCloud = async function() {
+                    if (!db) return;
+                    try {
+                        const snap = await getDoc(roomRef);
+                        if (snap.exists() && typeof window.applyRoomConfig === 'function') {
+                            window.applyRoomConfig(snap.data(), { fromRemote: true });
+                        }
+                    } catch (e) {}
+                };
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden && typeof window.resyncRoomConfigFromCloud === 'function') {
+                        window.resyncRoomConfigFromCloud();
+                    }
+                });
+                setInterval(() => {
+                    if (!document.hidden && typeof window.resyncRoomConfigFromCloud === 'function') {
+                        window.resyncRoomConfigFromCloud();
+                    }
+                }, 30000);
 
                 // 3. 소원 풍등 실시간 동기화
                 const wishesCol = collection(db, 'artifacts', appId, 'public', 'data', 'wishes');
@@ -940,13 +940,119 @@
         };
 
         const loadedThemeImages = {};
-        Object.keys(THEME_IMAGE_FILES).forEach((key) => {
-            const img = new Image();
-            img.src = THEME_IMAGE_FILES[key];
-            img.onload = () => {
-                loadedThemeImages[key] = img;
+        const themeImageTries = {};
+        const themeImageInFlight = {};
+        const themeImageLastTry = {};
+
+        // 테마 배경 PNG를 (재시도 포함) 불러온다.
+        // 휴대폰·학교 와이파이에서 대용량 PNG가 한 번 실패해도 학생 화면이 임시 벡터 화면에
+        // 영원히 갇히지 않도록 실패하면 잠시 뒤 다시 시도하고, 준비되면 즉시 그린다.
+        function ensureThemeImage(theme, onReady) {
+            const key = THEME_IMAGE_FILES[theme] ? theme : 'christmas';
+            const img = loadedThemeImages[key];
+            if (img && img.complete && img.naturalWidth > 0) {
+                if (typeof onReady === 'function') onReady(img);
+                return img;
+            }
+            if (themeImageInFlight[key]) return null;
+            const now = Date.now();
+            const tries = themeImageTries[key] || 0;
+            // 너무 잦은 재시도로 회선을 낭비하지 않도록 2초 간격을 둔다 (실패가 계속되면 잠시 뒤 다시)
+            if (now - (themeImageLastTry[key] || 0) < 2000) return null;
+            if (tries >= 8) themeImageTries[key] = 0;
+            themeImageTries[key] = (themeImageTries[key] || 0) + 1;
+            themeImageLastTry[key] = now;
+
+            themeImageInFlight[key] = true;
+            const next = new Image();
+            next.onload = () => {
+                themeImageInFlight[key] = false;
+                if (!next.naturalWidth) return;
+                loadedThemeImages[key] = next;
+                themeImageTries[key] = 0;
+                if (typeof onReady === 'function') onReady(next);
             };
-        });
+            next.onerror = () => {
+                themeImageInFlight[key] = false;
+            };
+            next.src = THEME_IMAGE_FILES[key] + (themeImageTries[key] > 1 ? `?retry=${themeImageTries[key]}` : '');
+            return next;
+        }
+
+        Object.keys(THEME_IMAGE_FILES).forEach((key) => ensureThemeImage(key));
+
+        // 테마를 화면 전체(입장 썸네일 · 2.5D 무대 · 3D 무대)에 반영한다.
+        // 강사 설정 변경과 Firestore 실시간 수신이 모두 이 함수를 거친다.
+        function applyThemeToScreen(theme) {
+            const nextTheme = THEME_IMAGE_FILES[theme] ? theme : 'christmas';
+            const themeChanged = window.appState.theme !== nextTheme;
+            window.appState.theme = nextTheme;
+
+            updateLoginThumbnail(nextTheme);
+            const tSel = document.getElementById('theme-select');
+            if (tSel) tSel.value = nextTheme;
+
+            // 새 배경 PNG가 준비되는 즉시 다시 그린다 (이미 불러온 테마면 바로)
+            ensureThemeImage(nextTheme, () => {
+                if (window.appState.theme !== nextTheme) return;
+                if (window.appState.renderMode !== '3d' && world2DCanvas && typeof draw2DSceneFrame === 'function') {
+                    draw2DSceneFrame(performance.now(), 0.016);
+                }
+            });
+
+            // 테마가 실제로 바뀐 경우에만 캐릭터 위치 보정과 3D 무대 재구성을 한다
+            if (!themeChanged) return;
+
+            // 걷기 구역이 테마마다 달라서 캐릭터가 배경 밖(호수·하늘)에 서 있지 않게 보정
+            try {
+                const cfg = THEME_LAYOUT_CONFIG[nextTheme] || THEME_LAYOUT_CONFIG.christmas;
+                const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
+                myPlayer.x = clamp(myPlayer.x, cfg.walkMinX, cfg.walkMaxX);
+                myPlayer.y = clamp(myPlayer.y, cfg.walkMinY, cfg.walkMaxY);
+                myPlayer.targetX = clamp(typeof myPlayer.targetX === 'number' ? myPlayer.targetX : myPlayer.x, cfg.walkMinX, cfg.walkMaxX);
+                myPlayer.targetY = clamp(typeof myPlayer.targetY === 'number' ? myPlayer.targetY : myPlayer.y, cfg.walkMinY, cfg.walkMaxY);
+            } catch (e) {}
+
+            if (window.appState.renderMode === '3d' && typeof rebuild3DEnvironment === 'function') {
+                rebuild3DEnvironment(nextTheme);
+                if (typeof rebuild3DTreeOrnaments === 'function') rebuild3DTreeOrnaments();
+            }
+        }
+
+        // 방 설정 한 묶음(무대방식·테마·배경음악·가상친구)을 화면에 적용한다.
+        function applyRoomConfig(cfg) {
+            if (!cfg) return;
+
+            if (cfg.renderMode && cfg.renderMode !== window.appState.renderMode) {
+                const rSel = document.getElementById('render-mode-select');
+                if (rSel) rSel.value = cfg.renderMode;
+                if (typeof applyRenderModeSwitch === 'function') applyRenderModeSwitch(cfg.renderMode);
+            }
+
+            if (cfg.theme && THEME_IMAGE_FILES[cfg.theme]) {
+                applyThemeToScreen(cfg.theme);
+            } else {
+                ensureThemeImage(window.appState.theme);
+            }
+
+            const bgmChanged = cfg.bgm && (cfg.bgm !== window.appState.bgm || (cfg.bgmSeq && cfg.bgmSeq !== window.appState.bgmSeq));
+            if (bgmChanged && typeof applyBgmTrack === 'function') {
+                window.appState.bgmSeq = cfg.bgmSeq || window.appState.bgmSeq || 0;
+                applyBgmTrack(cfg.bgm, true, { fromRemote: true });
+            }
+
+            if (typeof cfg.showAiFriends === 'boolean' && cfg.showAiFriends !== window.appState.showAiFriends) {
+                window.appState.showAiFriends = cfg.showAiFriends;
+                if (typeof updateAiButtonUI === 'function') updateAiButtonUI();
+                if (typeof updateParticipantCount === 'function') updateParticipantCount();
+                aiFriends.forEach(ai => {
+                    if (ai.meshGroup) ai.meshGroup.visible = window.appState.showAiFriends;
+                });
+            }
+        }
+        window.applyRoomConfig = applyRoomConfig;
+        window.applyThemeToScreen = applyThemeToScreen;
+        window.ensureThemeImage = ensureThemeImage;
 
         function updateLoginThumbnail(theme) {
             const bgImg = document.getElementById('login-bg-img');
@@ -1019,6 +1125,36 @@
         let bgmTimer = null;
         let bgmSessionId = 0;
         let isBgmPlaying = false;
+        let bgmNeedsGesture = false; // 브라우저 자동재생 차단으로 첫 터치를 기다리는 중
+        let bgmUserMuted = false;    // 학생이 직접 음악을 껐는지 (그 경우 강사 설정이 바뀌어도 소리를 되살리지 않음)
+
+        try {
+            bgmUserMuted = localStorage.getItem('wish-bgm-muted') === '1';
+        } catch (e) {}
+
+        // 휴대폰 브라우저는 '사용자 터치' 없이 시작한 소리를 막는다.
+        // 첫 터치·키 입력 순간에 대기 중인 음악을 이어서 재생한다.
+        function installAudioUnlockOnce() {
+            if (window.__wishAudioUnlockInstalled) return;
+            window.__wishAudioUnlockInstalled = true;
+            const unlock = () => {
+                try {
+                    if (!audioCtx) {
+                        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                        if (AudioContextClass) audioCtx = new AudioContextClass();
+                    }
+                    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+                } catch (e) {}
+                if (bgmNeedsGesture && !bgmUserMuted && window.appState.bgm !== 'off') {
+                    bgmNeedsGesture = false;
+                    applyBgmTrack(window.appState.bgm, true);
+                }
+            };
+            ['pointerdown', 'touchstart', 'keydown'].forEach((evt) => {
+                window.addEventListener(evt, unlock, { passive: true });
+            });
+        }
+        installAudioUnlockOnce();
 
         function updateBgmIconUI() {
             const svg = document.getElementById('bgm-icon-svg');
@@ -1082,10 +1218,17 @@
             playNextNote();
         }
 
-        function applyBgmTrack(trackKey, forcePlay) {
+        function applyBgmTrack(trackKey, forcePlay, opts) {
+            const fromRemote = !!(opts && opts.fromRemote);
             window.appState.bgm = trackKey;
             const bSel = document.getElementById('bgm-select');
             if (bSel) bSel.value = trackKey;
+
+            // 학생이 직접 음악을 껐다면 강사가 곡을 바꿔도 소리를 되살리지 않는다 (곡 정보만 갱신)
+            if (fromRemote && bgmUserMuted) {
+                updateBgmIconUI();
+                return;
+            }
 
             if (trackKey === 'off') {
                 stopBgm();
@@ -1096,6 +1239,7 @@
             stopBgm();
             const mySession = ++bgmSessionId;
             isBgmPlaying = true;
+            bgmNeedsGesture = false;
             updateBgmIconUI();
 
             const srcUrl = MUSIC_FILES[trackKey] || MUSIC_FILES.xmas;
@@ -1110,8 +1254,19 @@
                 };
                 const playPromise = bgmAudioEl.play();
                 if (playPromise && typeof playPromise.catch === 'function') {
-                    playPromise.catch(() => {
-                        if (bgmSessionId === mySession && isBgmPlaying) {
+                    playPromise.catch((err) => {
+                        if (bgmSessionId !== mySession || !isBgmPlaying) return;
+                        const blocked = err && (err.name === 'NotAllowedError' || err.name === 'AbortError');
+                        if (blocked) {
+                            // 자동재생 정책에 막힘 → 첫 터치 때 이어서 재생한다
+                            bgmNeedsGesture = true;
+                            startFallbackSynthBgm(trackKey, mySession);
+                            const world = document.getElementById('step-world');
+                            const inWorld = world && !world.classList.contains('hidden');
+                            if (inWorld && typeof showToast === 'function') {
+                                showToast('🔊 배경음악을 켜려면 화면을 한 번 눌러 주세요', 3500);
+                            }
+                        } else {
                             startFallbackSynthBgm(trackKey, mySession);
                         }
                     });
@@ -1123,8 +1278,13 @@
 
         function toggleBgm() {
             if (isBgmPlaying) {
+                // 학생이 직접 끄면 이후 강사 설정이 바뀌어도 음악을 되살리지 않는다
+                bgmUserMuted = true;
+                try { localStorage.setItem('wish-bgm-muted', '1'); } catch (e) {}
                 stopBgm();
             } else {
+                bgmUserMuted = false;
+                try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
                 const track = window.appState.bgm === 'off' ? 'xmas' : (window.appState.bgm || 'xmas');
                 applyBgmTrack(track, true);
             }
@@ -1214,28 +1374,22 @@
         }
 
         function changeTeacherTheme(newTheme) {
-            window.appState.theme = newTheme;
-            updateLoginThumbnail(newTheme);
+            applyThemeToScreen(newTheme);
 
-            // 라푼젤 테마일 때는 걷기 구역을 왼쪽 돌길로 자동 보정
-            const cfg = THEME_LAYOUT_CONFIG[newTheme] || THEME_LAYOUT_CONFIG.christmas;
-            myPlayer.x = Math.max(cfg.walkMinX, Math.min(cfg.walkMaxX, myPlayer.x));
-            myPlayer.y = Math.max(cfg.walkMinY, Math.min(cfg.walkMaxY, myPlayer.y));
-            myPlayer.targetX = myPlayer.x;
-            myPlayer.targetY = myPlayer.y;
-
-            const autoBgmMap = { christmas: 'xmas', rapunzel: 'tangled', meadow: 'wind' };
-            const mappedBgm = autoBgmMap[newTheme] || 'xmas';
+            // 테마를 바꾸면 어울리는 음악이 따라가되, 강사가 '음악 끄기'를 골랐으면 건드리지 않는다
+            let mappedBgm = window.appState.bgm;
+            if (window.appState.bgm !== 'off') {
+                const autoBgmMap = { christmas: 'xmas', rapunzel: 'tangled', meadow: 'wind' };
+                mappedBgm = autoBgmMap[newTheme] || 'xmas';
+            }
             window.appState.bgmSeq = (window.appState.bgmSeq || 0) + 1;
+            bgmUserMuted = false;
+            try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
             applyBgmTrack(mappedBgm, true);
 
-            if (window.appState.renderMode === '3d') {
-                rebuild3DEnvironment(newTheme);
-                rebuild3DTreeOrnaments();
-            }
             if (typeof window.syncRoomStateToCloud === 'function') {
                 window.syncRoomStateToCloud({
-                    theme: newTheme,
+                    theme: window.appState.theme,
                     bgm: mappedBgm,
                     bgmSeq: window.appState.bgmSeq
                 });
@@ -1244,6 +1398,8 @@
 
         function changeTeacherBgm(newBgm) {
             window.appState.bgmSeq = (window.appState.bgmSeq || 0) + 1;
+            bgmUserMuted = false;
+            try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
             applyBgmTrack(newBgm, true);
             if (typeof window.syncRoomStateToCloud === 'function') {
                 window.syncRoomStateToCloud({
@@ -2112,6 +2268,8 @@
 
             // 1. 고화질 PNG 배경 렌더링 (로딩 전·실패 시에는 벡터 소원 나무 무대)
             const bgImg = loadedThemeImages[theme];
+            // 아직 준비되지 않았으면(느린 회선·일시 실패) 배경 로딩을 다시 시도해 두고 임시 화면을 그린다
+            if (!(bgImg && bgImg.complete && bgImg.naturalWidth > 0)) ensureThemeImage(theme);
             if (bgImg && bgImg.complete && bgImg.naturalWidth > 0) {
                 const r = get2DImageDrawRect(W, H, bgImg);
                 ctx.drawImage(bgImg, r.dx, r.dy, r.dw, r.dh);
@@ -2277,12 +2435,14 @@
                 const tw = ctx.measureText(p.name).width + 14;
                 const tagH = isMobile ? 16 : 18;
                 const shadowBottom = py + 2 + 6 * baseCharScale;
-                const uiSafeBottom = H - 58; // 화면 아래 '소원 / 채팅' 버튼 영역을 피한다
+                // 이름표는 언제나 캐릭터 발 그림자 바로 아래에 둔다 (머리 위로 올리지 않는다)
+                // 화면 맨 아래 입력 버튼과 겹치거나 화면 밖으로 잘릴 때만 살짝 당겨 올린다
+                const uiSafeBottom = H - 42;              // 하단 '소원 / 채팅' 입력 버튼 위쪽
+                const tagLimitTop = Math.min(uiSafeBottom, H - 4) - tagH;
+                const tagHeadLimit = py + 2;               // 이보다 위로는 절대 올리지 않음(머리 위 금지)
                 let tagTop = shadowBottom + 3;
-                if (tagTop + tagH > uiSafeBottom) {
-                    // 맨 앞줄처럼 발밑 공간이 없으면 머리 위로 올려 이름이 버튼에 가리지 않게 한다
-                    tagTop = py - 84 * baseCharScale - tagH - 2;
-                }
+                if (tagTop > tagLimitTop) tagTop = Math.max(tagHeadLimit, tagLimitTop);
+                if (tagTop + tagH > H - 4) tagTop = Math.max(tagHeadLimit, H - 4 - tagH);
                 const tagCenterY = tagTop + tagH / 2;
                 const tagCenterX = Math.max(tw / 2 + 4, Math.min(W - tw / 2 - 4, px));
                 ctx.fillStyle = p.isMe ? '#facc15' : 'rgba(5, 8, 17, 0.85)';
