@@ -231,7 +231,7 @@
     <!-- ========================================================= -->
     <section id="step-login" class="relative w-full h-[100dvh] flex flex-col items-center justify-center p-4 sm:p-6 z-30 bg-[#070b16] overflow-hidden">
         <!-- 배경 썸네일 이미지 레이어 -->
-        <img id="login-bg-img" src="./image/xmas_bg.png" onerror="this.style.display='none'" alt=""
+        <img id="login-bg-img" src="./image/xmas_bg.webp" onerror="this.style.display='none'" alt=""
             class="absolute inset-0 w-full h-full object-cover opacity-40 scale-105 transition-all duration-700 pointer-events-none">
         <div class="absolute inset-0 bg-gradient-to-b from-[#070b16]/75 via-[#0b132b]/65 to-[#070b16]/85 pointer-events-none"></div>
 
@@ -907,14 +907,15 @@
             isFirebaseReady: false
         };
 
-        // image/ 폴더의 PNG 이미지 프리로드 및 테마별 좌표 설정
+        // image/ 폴더의 WebP 배경 이미지 프리로드 및 테마별 좌표 설정
+        // (원본 PNG는 장당 3MB 안팎이라 학교 와이파이에서 느렸음 → 가로 1600px WebP(장당 0.25~0.35MB)로 교체)
         const THEME_IMAGE_FILES = {
-            christmas: './image/xmas_bg.png',
-            rapunzel: './image/rapunzel_bg.png',
-            meadow: './image/meadow_bg.png'
+            christmas: './image/xmas_bg.webp',
+            rapunzel: './image/rapunzel_bg.webp',
+            meadow: './image/meadow_bg.webp'
         };
 
-        // 각 PNG 사진 구도에 맞춘 걷기 바닥 범위 & 소원 나무 카드 부착 영역
+        // 각 배경 사진 구도에 맞춘 걷기 바닥 범위 & 소원 나무 카드 부착 영역
         const THEME_LAYOUT_CONFIG = {
             christmas: {
                 walkMinY: 0.72, walkMaxY: 0.94,
@@ -944,7 +945,7 @@
         const themeImageInFlight = {};
         const themeImageLastTry = {};
 
-        // 테마 배경 PNG를 (재시도 포함) 불러온다.
+        // 테마 배경 WebP를 (재시도 포함) 불러온다.
         // 휴대폰·학교 와이파이에서 대용량 PNG가 한 번 실패해도 학생 화면이 임시 벡터 화면에
         // 영원히 갇히지 않도록 실패하면 잠시 뒤 다시 시도하고, 준비되면 즉시 그린다.
         function ensureThemeImage(theme, onReady) {
@@ -980,7 +981,7 @@
         }
 
         // 지금 테마 배경을 먼저 받고, 나머지 테마는 뒤이어 조용히 미리 받아 둔다
-        // (휴대폰에서 처음부터 3장(약 9MB)을 한꿼에 받느라 화면이 늦게 뜨는 것을 막음)
+        // (휴대폰에서 처음부터 3장(약 0.9MB)을 한꺼번에 받지 않고 지금 테마부터 먼저 받도록 둠)
         ensureThemeImage(window.appState.theme || 'christmas');
         setTimeout(() => {
             Object.keys(THEME_IMAGE_FILES).forEach((key) => ensureThemeImage(key));
