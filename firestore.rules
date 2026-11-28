@@ -4,7 +4,7 @@ rules_version = '2';
 // 크리스마스 소원 나무 — 수업 방(rooms) 구조 보안 규칙
 //
 // 저장 위치
-//   artifacts/{appId}/public/data/rooms/{roomId}                 ← 수업 방 문서(이름·테마·음악·강사 정보)
+//   artifacts/{appId}/public/data/rooms/{roomId}                 ← 수업 방 문서(이름·테마·음악·강사 정보·채팅 설정·금지어)
 //   artifacts/{appId}/public/data/rooms/{roomId}/players/{uid}   ← 참가자 캐릭터(자기 문서만)
 //   artifacts/{appId}/public/data/rooms/{roomId}/wishes/{id}     ← 하늘로 띄운 소원 풍등
 //   artifacts/{appId}/public/data/rooms/{roomId}/tree_wishes/{id}← 나무에 건 소원 카드
@@ -71,19 +71,29 @@ service cloud.firestore {
         && request.resource.data.theme in ['christmas', 'rapunzel', 'meadow']
         && request.resource.data.bgm in ['xmas', 'tangled', 'wind', 'off']
         && request.resource.data.showAiFriends is bool
+        && (!('chatEnabled' in request.resource.data)
+            || request.resource.data.chatEnabled is bool)
+        && (!('bannedWords' in request.resource.data)
+            || (request.resource.data.bannedWords is list
+                && request.resource.data.bannedWords.size() <= 60))
         && request.resource.data.createdAt is int
         && request.resource.data.createdAt > 1700000000000;   // 2023년 이후(초 단위·문자열 저장 방지)
 
-      // 강사 설정 변경: 테마·배경음악·가상친구·수업 이름
+      // 강사 설정 변경: 테마·배경음악·가상친구·채팅 켜기/끄기·금지어·수업 이름
       allow update: if signedIn()
         && (request.auth.uid == resource.data.ownerUid || request.auth.uid in resource.data.teacherUids)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['title', 'theme', 'bgm', 'bgmSeq', 'showAiFriends', 'updatedAt'])
+             .hasOnly(['title', 'theme', 'bgm', 'bgmSeq', 'showAiFriends', 'chatEnabled', 'bannedWords', 'updatedAt'])
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 120
         && request.resource.data.theme in ['christmas', 'rapunzel', 'meadow']
         && request.resource.data.bgm in ['xmas', 'tangled', 'wind', 'off']
-        && request.resource.data.showAiFriends is bool;
+        && request.resource.data.showAiFriends is bool
+        && (!('chatEnabled' in request.resource.data)
+            || request.resource.data.chatEnabled is bool)
+        && (!('bannedWords' in request.resource.data)
+            || (request.resource.data.bannedWords is list
+                && request.resource.data.bannedWords.size() <= 60));
 
       // 다른 기기에서 '수업 코드 + 강사 비밀번호'를 확인한 기기를 강사 기기로 추가.
       //  · 기존 강사 권한은 지울 수 없고(hasAll), 자기 uid만 더할 수 있으며, 최대 6대
@@ -140,7 +150,7 @@ service cloud.firestore {
           && request.resource.data.author.size() <= 40
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 360
+          && request.resource.data.text.size() <= 20000          // 글자 수 제한 없음(문서 1MB 한도 안에서 넉넉히)
           && request.resource.data.createdAt is int;
         allow delete: if isRoomTeacher();
         allow update: if false;
@@ -156,7 +166,7 @@ service cloud.firestore {
           && request.resource.data.author.size() <= 40
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 360
+          && request.resource.data.text.size() <= 20000
           && request.resource.data.createdAt is int;
         allow delete: if isRoomTeacher();
         allow update: if false;
@@ -172,7 +182,7 @@ service cloud.firestore {
           && request.resource.data.author.size() <= 40
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
-          && request.resource.data.text.size() <= 600
+          && request.resource.data.text.size() <= 20000          // 글자 수 제한 없음
           && request.resource.data.createdAt is int;
         allow update, delete: if isRoomTeacher();
       }
