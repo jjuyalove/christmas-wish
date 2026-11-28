@@ -418,6 +418,11 @@
                     class="w-full mt-1.5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-base shadow-xl active:scale-95 transition-all">
                     이 수업으로 들어가기
                 </button>
+                <!-- 같은 코드·비밀번호로 수업을 통째로 삭제(소원·채팅·참여자 기록 포함) -->
+                <button type="button" id="room-delete-btn" onclick="handleDeleteRoomFromGate()"
+                    class="w-full py-2.5 rounded-2xl bg-rose-950 hover:bg-rose-900 text-rose-100 font-extrabold text-sm border border-rose-500/60 shadow active:scale-95 transition-all">
+                    🗑️ 이 수업 삭제 (소원까지 모두 삭제)
+                </button>
             </div>
 
             <p id="room-gate-status" class="hidden text-xs text-center font-bold text-amber-200 leading-relaxed"></p>
@@ -747,6 +752,12 @@
                     class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-lg border border-rose-300/60 transition-all shadow whitespace-nowrap">
                     🛑 수업 종료
                 </button>
+
+                <!-- 수업 삭제: 방과 그 안의 소원·풍등·채팅·참여자 기록을 모두 지운다(되돌리기 불가) -->
+                <button type="button" id="room-delete-panel-btn" onclick="deleteClassFromTeacherPanel()" title="수업과 소원·채팅 기록을 모두 삭제해요"
+                    class="bg-rose-950 hover:bg-rose-900 text-rose-100 text-xs font-extrabold px-2.5 py-1.5 rounded-lg border border-rose-500/60 transition-all shadow whitespace-nowrap">
+                    🗑️ 수업 삭제
+                </button>
             </div>
         </div>
 
@@ -955,17 +966,22 @@
         <div class="relative z-10 w-full max-w-md glass-panel rounded-[2rem] p-7 text-center space-y-3 border border-amber-300/40 shadow-2xl">
             <div class="text-5xl animate-float">🎄</div>
             <div id="ended-room-name" class="text-xs font-extrabold text-sky-200 break-words">🏫 수업</div>
-            <h2 class="font-jua text-2xl sm:text-3xl text-amber-300 leading-snug">수업이 종료되었습니다</h2>
-            <p class="text-sm text-slate-100 leading-relaxed">
+            <h2 id="ended-title" class="font-jua text-2xl sm:text-3xl text-amber-300 leading-snug">수업이 종료되었습니다</h2>
+            <p id="ended-message" class="text-sm text-slate-100 leading-relaxed">
                 참여해 주셔서 감사합니다.<br>
                 오늘 함께 걸어 준 시간, 오래 기억할게요.
             </p>
-            <div class="grid grid-cols-1 gap-2 pt-1">
+            <!-- 학생에게는 이 버튼 묶음 자체를 보여 주지 않는다(선생님 홈으로 가는 길이 없어야 함) -->
+            <div id="ended-actions" class="grid grid-cols-1 gap-2 pt-1">
                 <button type="button" id="ended-reopen-btn" onclick="reopenClassFromEndedScreen()"
                     class="hidden w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base shadow active:scale-95 transition-all">
                     🔓 수업 다시 열기
                 </button>
-                <button type="button" onclick="goHomeFromEndedScreen()"
+                <button type="button" id="ended-delete-btn" onclick="deleteClassFromEndedScreen()"
+                    class="hidden w-full py-3 rounded-2xl bg-rose-900 hover:bg-rose-800 text-rose-50 font-extrabold text-base border border-rose-400/60 shadow active:scale-95 transition-all">
+                    🗑️ 수업 삭제
+                </button>
+                <button type="button" id="ended-home-btn" onclick="goHomeFromEndedScreen()"
                     class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-base border border-slate-600 shadow active:scale-95 transition-all">
                     🏠 홈으로
                 </button>
@@ -1439,7 +1455,11 @@
 
             // 1. 방 설정(테마·배경음악·가상친구) 실시간 반영
             roomUnsubs.push(onSnapshot(roomRef(roomId), (snap) => {
-                if (!snap.exists()) return;
+                if (!snap.exists()) {
+                    // 다른 기기에서 선생님이 수업을 삭제한 경우
+                    if (typeof window.handleRoomDeleted === 'function') window.handleRoomDeleted(roomId);
+                    return;
+                }
                 if (typeof window.applyRoomConfig === 'function') {
                     window.applyRoomConfig(snap.data(), { fromRemote: true });
                 }
@@ -1574,6 +1594,7 @@
             getRoomId: () => currentRoomId,
             isOnline: () => !!(window.appState.isFirebaseReady && db && auth && auth.currentUser),
             updateRoomFields: updateRoomFields,
+            deleteRoom: deleteRoom,
             deleteWish: deleteWishFromCloud
         };
 
@@ -1760,14 +1781,15 @@
         // -------------------------------------------------------------
         const WISH_COLLECTION_NAMES = ['tree_wishes', 'wishes'];
 
-        async function wipeWishCollection(name) {
-            const colRef = roomSubCol(currentRoomId, name);
+        // 한 방의 하위 컬렉션을 batch로 끝까지 지운다 (batch 한도 500보다 여유 있게 400개씩)
+        async function wipeRoomCollection(roomId, name, maxRounds) {
+            const colRef = roomSubCol(roomId, name);
+            const rounds = maxRounds || 4;
             let deleted = 0;
-            for (let round = 0; round < 4; round++) {
+            for (let round = 0; round < rounds; round++) {
                 const snap = await getDocs(colRef);
                 if (snap.empty) break;
                 const docs = snap.docs;
-                // Firestore batch 한도(500)보다 여유 있게 400개씩 끊어서 지운다
                 for (let i = 0; i < docs.length; i += 400) {
                     const chunk = docs.slice(i, i + 400);
                     const batch = writeBatch(db);
@@ -1779,6 +1801,10 @@
             }
             const left = await getDocs(colRef);
             return { deleted, remaining: left.size };
+        }
+
+        async function wipeWishCollection(name) {
+            return wipeRoomCollection(currentRoomId, name, 4);
         }
 
         window.reloadTreeWishesFromServer = async function() {
@@ -1836,6 +1862,50 @@
                 remainingTree: remainingByCollection['tree_wishes'] || 0
             };
         };
+
+        // -------------------------------------------------------------
+        // 수업 삭제(강사) — 방 안의 모든 하위 컬렉션을 batch로 지우고 방 문서까지 지운다
+        //   · 나무 소원(tree_wishes)·하늘 풍등(wishes)·채팅(chats)·참여자(players)가 함께 사라진다
+        //   · 되돌릴 수 없다 (화면에서 확인창을 한 번 더 받는다)
+        //   · 하위 컬렉션을 먼저 지우고 방 문서를 마지막에 지운다
+        //     (방 문서가 사라지면 하위 문서 삭제 규칙(isRoomTeacher)이 방 정보를 못 읽어 막힌다)
+        // -------------------------------------------------------------
+        const ROOM_SUBCOLLECTION_NAMES = ['tree_wishes', 'wishes', 'chats', 'players'];
+
+        async function deleteRoom(roomId) {
+            if (writesDisabled()) return { ok: false, reason: 'solo', deleted: {}, remaining: {} };
+            if (!roomId || !window.appState.isFirebaseReady || !db || !auth || !auth.currentUser) {
+                return { ok: false, reason: 'offline', deleted: {}, remaining: {} };
+            }
+            const deleted = {};
+            const remaining = {};
+            let error = null;
+            for (const name of ROOM_SUBCOLLECTION_NAMES) {
+                deleted[name] = 0;
+                remaining[name] = 0;
+                try {
+                    const r = await wipeRoomCollection(roomId, name, 20);   // 큰 반(200건+)도 지우도록 넉넉하게
+                    deleted[name] = r.deleted;
+                    remaining[name] = r.remaining;
+                    if (r.remaining > 0 && !error) error = 'remaining:' + name;
+                } catch (e) {
+                    if (!error) error = errorCode(e);
+                }
+            }
+            if (error) {
+                // 남은 문서가 있으면 방 문서는 남긴다(방 문서를 지우면 하위 문서를 영영 못 지운다)
+                reportCloudError('deleteRoom', error);
+                return { ok: false, reason: 'subcollection', error, deleted, remaining };
+            }
+            try {
+                await deleteDoc(roomRef(roomId));
+            } catch (e) {
+                const code = errorCode(e);
+                reportCloudError('deleteRoom', code);
+                return { ok: false, reason: 'room', error: code, deleted, remaining };
+            }
+            return { ok: true, deleted, remaining };
+        }
 
         init();
     </script>
@@ -2356,15 +2426,16 @@
             b.auth[roomId] = Date.now();
             writeJson(RECENT_ROOMS_KEY, b);
         }
-        // 2시간 안에 이 기기에서 인증한 수업 (새로고침·앱 재실행 때 비밀번호 없이 복귀)
-        function getFreshTeacherRoom() {
-            const b = getRoomBook();
-            const now = Date.now();
-            for (const r of b.rooms) {
-                if (!r || !r.roomId) continue;
-                if (now - (b.auth[r.roomId] || 0) < TEACHER_AUTH_TTL_MS) return r;
-            }
-            return null;
+        // 광장 안에서 새로고침되었을 때만 비밀번호 없이 복귀한다.
+        //   기기 기억만 보고 곧바로 방을 열어 주던 예전 길은 없앴다
+        //   (홈 화면의 방 목록에서 클릭할 때는 언제나 강사 비밀번호가 필요하다).
+        function hasFreshTeacherSession(roomId) {
+            const s = readWishSession();
+            if (!s || !s.name) return false;
+            if (s.role !== 'teacher') return false;
+            if ((s.roomId || '') !== (roomId || '')) return false;
+            const age = Date.now() - (s.updatedAt || 0);
+            return age >= 0 && age <= WISH_SESSION_TTL_MS;
         }
         function markStudentRoom(roomId) {
             writeJson(STUDENT_LAST_KEY, { roomId: roomId, at: Date.now() });
@@ -2424,7 +2495,6 @@
             const list = document.getElementById('room-recent-list');
             if (!wrap || !list) return;
             const b = getRoomBook();
-            const now = Date.now();
             while (list.firstChild) list.removeChild(list.firstChild);
             if (!b.rooms.length) {
                 wrap.classList.add('hidden');
@@ -2433,10 +2503,12 @@
             wrap.classList.remove('hidden');
             b.rooms.forEach((r) => {
                 if (!r || !r.roomId) return;
-                const fresh = (now - (b.auth[r.roomId] || 0)) < TEACHER_AUTH_TTL_MS;
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-1.5';
+
                 const btn = document.createElement('button');
                 btn.type = 'button';
-                btn.className = 'w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-left active:scale-[0.99] transition-all';
+                btn.className = 'flex-1 min-w-0 flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-900/90 hover:bg-slate-800 border border-slate-600 text-left active:scale-[0.99] transition-all';
 
                 const left = document.createElement('span');
                 left.className = 'min-w-0 block';
@@ -2445,21 +2517,32 @@
                 titleEl.textContent = r.title || r.roomId;
                 const codeEl = document.createElement('span');
                 codeEl.className = 'block text-[11px] text-slate-400 truncate';
-                codeEl.textContent = '코드 ' + r.roomId + (fresh ? ' · 비밀번호 없이 바로 입장' : '');
+                codeEl.textContent = '코드 ' + r.roomId;
                 left.appendChild(titleEl);
                 left.appendChild(codeEl);
 
                 const right = document.createElement('span');
                 right.className = 'text-amber-300 font-extrabold text-xs shrink-0';
-                right.textContent = fresh ? '바로 입장 →' : '비밀번호 →';
+                // 같은 기기에서 방금 들어왔어도 홈에서는 항상 비밀번호를 받는다
+                right.textContent = '비밀번호 →';
 
                 btn.appendChild(left);
                 btn.appendChild(right);
-                btn.addEventListener('click', () => {
-                    if (fresh) enterRoomAsTeacher(r.roomId, { title: r.title });
-                    else prefillTeacherJoin(r.roomId);
+                btn.addEventListener('click', () => prefillTeacherJoin(r.roomId));
+
+                const delBtn = document.createElement('button');
+                delBtn.type = 'button';
+                delBtn.title = '이 수업 삭제 (비밀번호 확인 후)';
+                delBtn.className = 'shrink-0 w-9 h-9 rounded-xl bg-rose-950 hover:bg-rose-900 border border-rose-500/60 text-rose-100 text-sm flex items-center justify-center active:scale-95 transition-all';
+                delBtn.textContent = '🗑️';
+                delBtn.addEventListener('click', () => {
+                    prefillTeacherJoin(r.roomId);
+                    setRoomGateStatus('수업을 삭제하려면 강사 비밀번호를 넣고 아래 「🗑️ 이 수업 삭제」를 눌러 주세요.', false);
                 });
-                list.appendChild(btn);
+
+                row.appendChild(btn);
+                row.appendChild(delBtn);
+                list.appendChild(row);
             });
         }
 
@@ -2560,8 +2643,10 @@
 
             const switchBtn = document.getElementById('login-switch-room-btn');
             if (switchBtn) switchBtn.classList.toggle('hidden', isStudent);
+            // 학생 화면에는 선생님 홈(수업 만들기/목록)으로 가는 링크를 두지 않는다.
+            //  (선생님은 주소창에 기본 주소를 치면 수업 방 화면이 나온다)
             const teacherLink = document.getElementById('login-teacher-link');
-            if (teacherLink) teacherLink.classList.toggle('hidden', !isStudent);
+            if (teacherLink) teacherLink.classList.add('hidden');
 
             hideRoomGate();
             document.getElementById('step-character').classList.add('hidden');
@@ -2615,7 +2700,7 @@
                 setRoomGateStatus('');
                 if (codeEl) codeEl.value = '';
                 if (titleEl) titleEl.value = '';
-                await enterRoomAsTeacher(code, { title: title, data: res.data });
+                await enterRoomAsTeacher(code, { title: title, data: res.data, passwordVerified: true });
                 if (typeof showToast === 'function') showToast('🎉 수업 방을 만들었어요. 학생에게 QR을 보여 주세요!', 4200);
             } finally {
                 roomGateBusy = false;
@@ -2642,7 +2727,7 @@
                     return;
                 }
                 setRoomGateStatus('');
-                await enterRoomAsTeacher(code, { title: res.data && res.data.title, data: res.data });
+                await enterRoomAsTeacher(code, { title: res.data && res.data.title, data: res.data, passwordVerified: true });
                 if (res.claimWarning && typeof showToast === 'function') showToast('⚠️ ' + res.claimWarning, 6000);
             } finally {
                 roomGateBusy = false;
@@ -2656,10 +2741,183 @@
             return data.ownerUid === uid || list.indexOf(uid) >= 0;
         }
 
+        // ---------------------------------------------------------
+        // 수업 삭제 (강사) — 소원·풍등·채팅·참여자 기록까지 모두 지운다
+        //   · 홈(수업 방 화면): 수업 코드 + 강사 비밀번호를 확인한 뒤 삭제
+        //   · 광장 「선생님 설정」·수업 종료 화면: 지금 수업을 바로 삭제(확인창 한 번)
+        // ---------------------------------------------------------
+        function askDeleteConfirm(title, roomId) {
+            const name = String(title || roomId || '수업');
+            const text = '수업을 삭제하면 나무 소원·하늘 풍등·채팅·참여자 기록이 모두 완전히 삭제되며 복구할 수 없어요.\n\n'
+                + '정말 삭제할까요?  「' + name + '」 (' + roomId + ')';
+            return (typeof window.confirm === 'function') ? window.confirm(text) : false;
+        }
+
+        function deleteFailureMessage(del) {
+            if (!del) return '수업을 삭제하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.';
+            if (del.reason === 'offline') return '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+            if (del.reason === 'solo') return '혼자 체험 모드에서는 수업을 삭제할 수 없어요.';
+            if (del.reason === 'room') return '수업 방을 지우지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.';
+            return '수업 기록 중 일부를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+        }
+
+        // 삭제가 끝난 뒤 이 기기의 기억(최근 수업·입장 기록)을 정리하고 홈으로 보낸다
+        function finishRoomDeletion(roomId) {
+            try { if (window.wishCloud && window.wishCloud.getRoomId() === roomId) window.wishCloud.closeRoom(); } catch (e) {}
+            forgetTeacherRoom(roomId);
+            clearSessionState();
+            try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+            window.__roomEndedShown = false;
+            window.appState.role = 'teacher';
+            window.appState.isTeacherAuthed = false;
+            window.appState.roomId = null;
+            window.appState.roomTitle = '';
+            window.appState.ended = false;
+            if (typeof hideEndedScreen === 'function') hideEndedScreen();
+            if (typeof stopBgm === 'function') stopBgm();
+            if (typeof stopWorldLoop === 'function') stopWorldLoop();
+            ['step-login', 'step-character', 'step-world', 'step-ended'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const codeEl = document.getElementById('room-join-code');
+            if (codeEl) codeEl.value = '';
+            const pwEl = document.getElementById('room-join-pw');
+            if (pwEl) pwEl.value = '';
+            showRoomGate();
+            setRoomGateStatus('수업을 삭제했어요. 나무 소원·채팅·참여자 기록도 모두 지웠어요.', false);
+            document.title = '크리스마스 소원 나무';
+        }
+
+        // 홈(수업 방 화면)에서: 강사 비밀번호를 확인한 뒤 그 수업을 삭제
+        async function handleDeleteRoomFromGate() {
+            if (roomGateBusy) return;
+            const codeEl = document.getElementById('room-join-code');
+            const pwEl = document.getElementById('room-join-pw');
+            const code = normalizeRoomCode(codeEl ? codeEl.value : '');
+            const pw = pwEl ? pwEl.value : '';
+            if (!ROOM_CODE_RE.test(code)) return roomGateError('수업 코드를 다시 확인해 주세요. (예: 1205-a)');
+            if (!pw) return roomGateError('수업을 삭제하려면 강사 비밀번호를 적어 주세요.');
+            if (!window.wishCloud || typeof window.wishCloud.deleteRoom !== 'function') {
+                return roomGateError('서버 연결 모듈을 불러오지 못했어요. 새로고침해 주세요.');
+            }
+            roomGateBusy = true;
+            setRoomGateStatus('강사 비밀번호를 확인하는 중...');
+            try {
+                // 비밀번호가 맞아야만 삭제 단계로 넘어간다 (틀린 비번으로는 지울 수 없음)
+                const res = await window.wishCloud.verifyAndJoinRoom(code, pw);
+                if (pwEl) pwEl.value = '';
+                if (!res || !res.ok) {
+                    roomGateError((res && res.message) || '강사 비밀번호를 확인하지 못했어요.');
+                    return;
+                }
+                const title = (res.data && res.data.title) ? String(res.data.title) : code;
+                if (!askDeleteConfirm(title, code)) {
+                    setRoomGateStatus('');
+                    return;
+                }
+                setRoomGateStatus('수업을 삭제하는 중...');
+                const del = await window.wishCloud.deleteRoom(code);
+                if (!del || !del.ok) {
+                    roomGateError(deleteFailureMessage(del));
+                    return;
+                }
+                finishRoomDeletion(code);
+            } finally {
+                roomGateBusy = false;
+            }
+        }
+        window.handleDeleteRoomFromGate = handleDeleteRoomFromGate;
+
+        // 광장 「선생님 설정」의 🗑️ 수업 삭제 — 지금 열려 있는 수업을 지운다
+        async function deleteClassFromTeacherPanel() {
+            if (!(window.appState.role === 'teacher' && window.appState.isTeacherAuthed === true)) {
+                if (typeof showToast === 'function') showToast('수업 삭제는 선생님만 할 수 있어요.', 3200);
+                return;
+            }
+            const roomId = window.appState.roomId;
+            if (!roomId || roomId === 'local') {
+                if (typeof showToast === 'function') showToast('서버 수업 방에 들어간 뒤에 삭제할 수 있어요.', 3600);
+                return;
+            }
+            if (window.__deletingRoom) return;
+            const title = window.appState.roomTitle || roomId;
+            if (!askDeleteConfirm(title, roomId)) return;
+
+            window.__deletingRoom = true;
+            if (typeof showToast === 'function') showToast('수업을 삭제하는 중...', 5000);
+            try {
+                // 지우는 동안 실시간 구독이 먼저 끊기도록 한다
+                if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
+                const del = await window.wishCloud.deleteRoom(roomId);
+                if (!del || !del.ok) {
+                    if (typeof showToast === 'function') showToast('⚠️ ' + deleteFailureMessage(del), 6000);
+                    // 방이 그대로 남았으면 다시 들어와서 이어 쓸 수 있게 구독을 되살린다
+                    try {
+                        if (isInWorldView() && window.wishCloud && typeof window.wishCloud.openRoom === 'function') {
+                            await window.wishCloud.openRoom(roomId);
+                        }
+                    } catch (e) {}
+                    return;
+                }
+                finishRoomDeletion(roomId);
+                if (typeof showToast === 'function') showToast('🗑️ 수업을 삭제했어요. 소원·채팅·참여자 기록도 모두 지웠어요.', 5200);
+            } finally {
+                window.__deletingRoom = false;
+            }
+        }
+        window.deleteClassFromTeacherPanel = deleteClassFromTeacherPanel;
+
+        // 수업 종료 화면의 🗑️ 수업 삭제 (선생님만 보이는 버튼)
+        async function deleteClassFromEndedScreen() {
+            await deleteClassFromTeacherPanel();
+        }
+        window.deleteClassFromEndedScreen = deleteClassFromEndedScreen;
+
+        // 수업 방이 사라졌을 때(다른 기기에서 선생님이 삭제) — 학생에게는 새 QR 안내만
+        function handleRoomDeleted(roomId) {
+            if (window.__deletedRoomShown === roomId) return;
+            if ((window.appState.roomId || '') !== roomId) return;
+            window.__deletedRoomShown = roomId;
+            const isTeacher = (window.appState.role === 'teacher') && window.appState.isTeacherAuthed === true;
+            if (isTeacher) {
+                forgetTeacherRoom(roomId);
+                clearSessionState();
+                window.appState.roomId = null;
+                window.appState.roomTitle = '';
+                window.appState.isTeacherAuthed = false;
+                window.__roomEndedShown = false;
+                if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
+                if (typeof stopBgm === 'function') stopBgm();
+                if (typeof stopWorldLoop === 'function') stopWorldLoop();
+                if (typeof hideEndedScreen === 'function') hideEndedScreen();
+                ['step-login', 'step-character', 'step-world'].forEach((id) => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.add('hidden');
+                });
+                showRoomGate();
+                setRoomGateStatus('이 수업은 삭제되었어요. 새 수업을 만들거나 다른 수업 코드로 들어가 주세요.', true);
+                return;
+            }
+            showStudentNotice('수업이 끝났어요', '선생님이 수업 방을 정리했어요. 새 QR 링크를 받아 다시 들어와 주세요.');
+        }
+        window.handleRoomDeleted = handleRoomDeleted;
+
         async function enterRoomAsTeacher(roomId, opts) {
             const o = opts || {};
             const cloud = window.wishCloud;
             let data = o.data || null;
+
+            // [보안] 이미 만든 수업은 이 기기에서든 반드시 강사 비밀번호를 거친다.
+            //   통과 가능한 경우는 둘뿐이다.
+            //    ① 비밀번호를 방금 확인한 흐름(o.passwordVerified: 만들기·코드+비밀번호 입장)
+            //    ② 광장에 있다가 새로고침된 경우(같은 수업·2시간 안의 입장 기록이 남아 있을 때)
+            if (!o.passwordVerified && !hasFreshTeacherSession(roomId)) {
+                showRoomGate();
+                prefillTeacherJoin(roomId);
+                setRoomGateStatus('이미 만든 수업이에요. 강사 비밀번호를 넣고 들어가 주세요.', true);
+                return;
+            }
 
             if (!data && cloud && window.__cloudOnline) {
                 const res = await cloud.getRoom(roomId);
@@ -2721,6 +2979,7 @@
             window.appState.roomId = roomId;
             window.appState.ended = false;
             window.__roomEndedShown = false;
+            window.__deletedRoomShown = '';
             window.appState.roomTitle = (data && data.title) ? String(data.title).slice(0, 40) : roomId;
             window.__soloMode = false;
             rememberTeacherRoom(roomId, window.appState.roomTitle);
@@ -2750,10 +3009,12 @@
             if (cloud && window.__cloudOnline) {
                 const res = await cloud.getRoom(roomId);
                 if (!res || !res.ok) {
-                    showRoomGate();
-                    roomGateError(res && res.reason === 'missing'
-                        ? '그 수업을 찾지 못했어요. 선생님이 보여준 QR로 다시 들어와 주세요.'
-                        : '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.');
+                    // 학생에게는 선생님 홈을 보여 주지 않는다 ('선생님께 새 QR을 받아 주세요'만)
+                    if (res && res.reason === 'missing') {
+                        showStudentNotice('수업을 찾지 못했어요', '선생님께 새 QR 링크를 요청해 주세요.');
+                    } else {
+                        showStudentNotice('지금은 수업에 들어갈 수 없어요', '잠시 뒤 다시 시도하거나, 선생님께 새 QR 링크를 요청해 주세요.');
+                    }
                     return;
                 }
                 data = res.data;
@@ -2779,6 +3040,7 @@
             window.appState.roomId = roomId;
             window.appState.ended = false;
             window.__roomEndedShown = false;
+            window.__deletedRoomShown = '';
             window.appState.roomTitle = (data && data.title) ? String(data.title).slice(0, 40) : roomId;
             window.__soloMode = false;
             markStudentRoom(roomId);
@@ -2866,8 +3128,7 @@
             if (modeParam === 'student') {
                 const target = roomParam || getLastStudentRoom();
                 if (!target) {
-                    showRoomGate();
-                    setRoomGateStatus('학생 입장 주소에 수업 코드가 없어요. 선생님이 보여준 QR로 다시 들어와 주세요.', true);
+                    showStudentNotice('수업 코드가 없어요', '선생님이 보여준 QR 링크로 다시 들어와 주세요.');
                     return;
                 }
                 await startStudentSession(target);
@@ -2886,16 +3147,18 @@
                 return;
             }
 
-            // 3) 주소에 아무것도 없을 때: 마지막 학생 세션 → 2시간 안에 인증한 선생님 수업 순서로 복원
+            // 3) 주소에 아무것도 없을 때: 마지막 학생 세션 → 광장에서 새로고침된 선생님 세션 순서로 복원
             //    (홈 화면에 추가한 앱은 start_url 때문에 ?room=·?mode=student 가 사라질 수 있다)
             const lastStudent = getLastStudentRoom();
             if (lastStudent) {
                 await startStudentSession(lastStudent, { remindInstall: false });
                 return;
             }
-            const teacherRoom = getFreshTeacherRoom();
-            if (teacherRoom) {
-                await enterRoomAsTeacher(teacherRoom.roomId, { title: teacherRoom.title, silent: true, trustLocal: true });
+            // 선생님은 '광장에 있다가 새로고침된 경우'(같은 수업·2시간 안의 입장 기록)에만 그대로 복귀한다.
+            // 앱을 새로 열었거나 홈 화면으로 나왔던 경우에는 홈에서 방을 골라도 강사 비밀번호를 받는다.
+            const saved = readWishSession();
+            if (saved && saved.role === 'teacher' && saved.name && saved.roomId && hasFreshTeacherSession(saved.roomId)) {
+                await enterRoomAsTeacher(saved.roomId, { title: saved.roomTitle, silent: true, trustLocal: true });
                 return;
             }
 
@@ -6228,7 +6491,12 @@
         }
         window.handleRoomEnded = handleRoomEnded;
 
-        function showEndedScreen(title, canReopen) {
+        // 종료 안내 화면
+        //   opts.heading · opts.message 로 문구를 바꿔 쓸 수 있다(학생 안내에도 같이 쓴다).
+        //   학생에게는 이 화면에서 선생님 홈(수업 만들기/목록)으로 가는 버튼을 절대 보여 주지 않는다.
+        function showEndedScreen(title, canReopen, opts) {
+            const o = opts || {};
+            const isStudent = (o.student === true) || (window.appState.role === 'student');
             ['step-room', 'step-login', 'step-character', 'step-world'].forEach((id) => {
                 const el = document.getElementById(id);
                 if (el) el.classList.add('hidden');
@@ -6236,15 +6504,46 @@
             const bg = document.getElementById('ended-bg-img');
             if (bg) bg.src = THEME_IMAGE_FILES[window.appState.theme] || THEME_IMAGE_FILES.christmas;
             const nameEl = document.getElementById('ended-room-name');
-            if (nameEl) nameEl.textContent = '🏫 ' + (title || '수업');
+            if (nameEl) {
+                nameEl.textContent = title ? ('🏫 ' + title) : '';
+                nameEl.classList.toggle('hidden', !title);
+            }
+            const headingEl = document.getElementById('ended-title');
+            if (headingEl) headingEl.textContent = o.heading || '수업이 종료되었습니다';
+            const msgEl = document.getElementById('ended-message');
+            if (msgEl) {
+                msgEl.innerHTML = o.message || '참여해 주셔서 감사합니다.<br>오늘 함께 걸어 준 시간, 오래 기억할게요.';
+            }
+            const actions = document.getElementById('ended-actions');
+            if (actions) actions.classList.toggle('hidden', isStudent);
             const reopen = document.getElementById('ended-reopen-btn');
-            if (reopen) reopen.classList.toggle('hidden', !canReopen);
+            if (reopen) reopen.classList.toggle('hidden', isStudent || !canReopen);
+            const delBtn = document.getElementById('ended-delete-btn');
+            if (delBtn) delBtn.classList.toggle('hidden', isStudent || !canReopen);
+            const homeBtn = document.getElementById('ended-home-btn');
+            if (homeBtn) homeBtn.classList.toggle('hidden', isStudent);
             const sec = document.getElementById('step-ended');
             if (sec) sec.classList.remove('hidden');
             if (typeof window.applyViewportSize === 'function') window.applyViewportSize();
-            document.title = (title ? title + ' · ' : '') + '수업이 종료되었습니다';
+            document.title = (title ? title + ' · ' : '') + (o.heading || '수업이 종료되었습니다');
         }
         window.showEndedScreen = showEndedScreen;
+
+        // 학생 화면 전용 안내: 수업을 찾지 못했거나·삭제되었거나·링크가 어긋났을 때
+        //   선생님용 홈으로 보내지 않고 「선생님께 새 QR을 받아 주세요」만 안내한다.
+        function showStudentNotice(heading, message) {
+            window.appState.role = 'student';
+            window.appState.isTeacherAuthed = false;
+            window.__roomEndedShown = true;
+            lastSessionSaveAt = 0;
+            clearSessionState();
+            try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+            if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
+            if (typeof stopBgm === 'function') stopBgm();
+            if (typeof stopWorldLoop === 'function') stopWorldLoop();
+            showEndedScreen(window.appState.roomTitle || '', false, { student: true, heading: heading, message: message });
+        }
+        window.showStudentNotice = showStudentNotice;
 
         function hideEndedScreen() {
             const sec = document.getElementById('step-ended');
@@ -6253,7 +6552,11 @@
         window.hideEndedScreen = hideEndedScreen;
 
         function goHomeFromEndedScreen() {
-            const wasTeacher = window.appState.role === 'teacher';
+            // 학생에게는 이 버튼이 보이지 않는다. 혹시 호출되어도 선생님 홈으로 보내지 않는다.
+            if (window.appState.role !== 'teacher') {
+                showStudentNotice('수업이 끝났어요', '선생님이 새 QR을 보여 주면 그걸로 다시 들어와 주세요.');
+                return;
+            }
             hideEndedScreen();
             window.__roomEndedShown = false;
             window.appState.ended = false;
@@ -6265,9 +6568,6 @@
             if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
             showRoomGate();
             document.title = '크리스마스 소원 나무';
-            if (!wasTeacher) {
-                setRoomGateStatus('수업이 끝났어요. 선생님이 새 QR을 보여 주면 그걸로 다시 들어와 주세요.', false);
-            }
         }
         window.goHomeFromEndedScreen = goHomeFromEndedScreen;
 
@@ -6365,7 +6665,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-28-3';
+        const APP_BUILD = '2026-11-28-4';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {

@@ -17,6 +17,8 @@ rules_version = '2';
 //      단, 소원 하나는 그 소원을 쓴 본인(authorUid)도 지울 수 있다.
 //   3. players 문서는 자기 uid 문서만 쓸 수 있다.
 //   4. 그 밖의 경로(예전 단일 방 roomConfig/main 등)는 모두 막는다.
+//   5. 수업 삭제(강사)는 방 안의 모든 하위 컬렉션(tree_wishes·wishes·chats·players)과
+//      방 문서를 차례로 지운다. 삭제 권한은 만든 사람(ownerUid) 또는 강사 기기(teacherUids).
 //
 // 한계(정직하게 남깁니다)
 //   Firestore 규칙은 비밀번호 자체를 검증할 수 없습니다. 그래서 '강사 비밀번호가 맞다'는
@@ -134,8 +136,12 @@ service cloud.firestore {
         && request.resource.data.teacherUids.size() <= 6
         && resource.data.ownerUid in request.resource.data.teacherUids;
 
-      // 방 삭제는 만든 사람만
-      allow delete: if isOwner();
+      // 방 삭제는 만든 사람 또는 이 방의 강사 기기(비밀번호를 확인해 등록된 기기)
+      //  · 앱은 방 안의 하위 문서(tree_wishes·wishes·chats·players)를 먼저 지우고,
+      //    방 문서를 마지막에 지운다.
+      allow delete: if signedIn()
+        && (request.auth.uid == resource.data.ownerUid
+            || request.auth.uid in resource.data.teacherUids);
 
       // ---- 방 안의 컬렉션 ----
       // 참가자 캐릭터: 자기 문서만 쓰고 지울 수 있다
@@ -157,7 +163,8 @@ service cloud.firestore {
               || request.resource.data.customDataUrl == null
               || (request.resource.data.customDataUrl is string
                   && request.resource.data.customDataUrl.size() <= 200000));
-        allow delete: if signedIn() && uid == request.auth.uid;
+        // 자기 문서는 언제나 지울 수 있고, 방의 강사 기기는 수업 삭제·참가자 정리를 위해 지울 수 있다
+        allow delete: if signedIn() && (uid == request.auth.uid || isRoomTeacher());
       }
 
       // 하늘로 띄운 소원: 누구나 새로 쓰기만, 삭제는 강사 또는 쓴 사람 본인
