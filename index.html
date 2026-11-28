@@ -11,6 +11,10 @@
     <meta name="apple-mobile-web-app-title" content="소원나무">
     <meta name="application-name" content="크리스마스 소원 나무">
     <meta name="description" content="밤하늘 소원 나무 광장에서 캐릭터로 걷고 소원을 걸어보세요.">
+    <!-- 카카오톡·인앱 브라우저가 옛 화면(캐시)을 계속 보여 주지 않도록 -->
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
     <link rel="manifest" href="./manifest.json">
     <link rel="apple-touch-icon" href="./image/icon-180.png">
     <title>크리스마스 소원 나무</title>
@@ -227,6 +231,120 @@
     </script>
 </head>
 <body class="relative w-full h-[100dvh] overflow-hidden">
+
+    <!-- ========================================================= -->
+    <!-- 카카오톡 인앱 브라우저 안내: 크롬(안드로이드)/사파리(iOS)로 열기 -->
+    <!--   카톡 인앱 브라우저는 저장소(로그인)나 음악 재생이 막혀 -->
+    <!--   친구 목록·소원이 다르게 보일 수 있어 외부 브라우저로 넘긴다. -->
+    <!-- ========================================================= -->
+    <div id="kakao-browser-banner" class="hidden fixed inset-x-0 top-0 z-[80] px-2.5 pt-[calc(0.5rem+env(safe-area-inset-top,0px))]">
+        <div class="mx-auto max-w-md rounded-2xl bg-[#050811]/97 border-2 border-amber-300 p-3 text-center shadow-2xl">
+            <p id="kakao-banner-title" class="text-sm font-extrabold text-amber-200">🌐 크롬(Chrome)으로 열어 주세요</p>
+            <p id="kakao-banner-desc" class="text-[11px] text-slate-100 leading-relaxed mt-1">카카오톡 안에서는 친구들·음악이 제대로 보이지 않을 수 있어요.</p>
+            <div class="mt-2 flex items-center gap-1.5">
+                <a id="kakao-open-btn" href="#" class="flex-1 py-2.5 rounded-xl bg-amber-400 text-slate-950 text-xs font-extrabold shadow active:scale-95 text-center">🌐 크롬으로 열기</a>
+                <button type="button" id="kakao-copy-btn" onclick="copyKakaoUrl()" class="px-2.5 py-2.5 rounded-xl bg-slate-800 text-slate-100 text-xs font-bold border border-slate-600 whitespace-nowrap">📋 복사</button>
+                <button type="button" onclick="dismissKakaoBanner()" class="px-2.5 py-2.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold border border-slate-600 whitespace-nowrap">닫기</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 카카오톡 감지 · 외부 브라우저로 넘기기 (화면보다 먼저 실행) -->
+    <script>
+        (function () {
+            const ua = navigator.userAgent || '';
+            window.__kakaoInApp = /KAKAOTALK/i.test(ua);
+
+            window.dismissKakaoBanner = function () {
+                const el = document.getElementById('kakao-browser-banner');
+                if (el) el.classList.add('hidden');
+                try { sessionStorage.setItem('kakao-banner-closed', '1'); } catch (e) {}
+            };
+
+            window.copyKakaoUrl = function () {
+                const url = location.href;
+                const btn = document.getElementById('kakao-copy-btn');
+                const done = () => {
+                    if (btn) btn.textContent = '📋 복사됨';
+                    if (typeof showToast === 'function') showToast('📋 주소를 복사했어요. 크롬·사파리 주소칸에 붙여 넣어 주세요.', 4200);
+                };
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(url).then(done).catch(() => {});
+                    return;
+                }
+                try {
+                    const ta = document.createElement('textarea');
+                    ta.value = url;
+                    document.body.appendChild(ta);
+                    ta.select();
+                    document.execCommand('copy');
+                    document.body.removeChild(ta);
+                    done();
+                } catch (e) {}
+            };
+
+            if (!window.__kakaoInApp) return;
+            // 카카오톡 안에서 그대로 보고 싶을 때: 주소 뒤에 ?stay=1 을 붙인다
+            let stay = false;
+            try { stay = new URLSearchParams(location.search || '').get('stay') === '1'; } catch (e) {}
+            if (stay) return;
+
+            const isAndroid = /Android/i.test(ua);
+            const isIOS = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && navigator.maxTouchPoints > 1);
+
+            // 크롬 앱을 직접 여는 주소 (크롬이 없으면 브라우저 선택 화면으로)
+            function chromeIntentUrl() {
+                const u = new URL(location.href);
+                return 'intent://' + u.host + u.pathname + u.search + u.hash
+                    + '#Intent;scheme=' + u.protocol.replace(':', '')
+                    + ';package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(u.href) + ';end';
+            }
+
+            function showBanner(mode) {
+                const el = document.getElementById('kakao-browser-banner');
+                if (!el) return;
+                try { if (sessionStorage.getItem('kakao-banner-closed') === '1') return; } catch (e) {}
+                const title = document.getElementById('kakao-banner-title');
+                const desc = document.getElementById('kakao-banner-desc');
+                const openBtn = document.getElementById('kakao-open-btn');
+                if (mode === 'ios') {
+                    if (title) title.textContent = '🌐 사파리(Safari)로 열어 주세요';
+                    if (desc) desc.innerHTML = '오른쪽 아래 <b>⋯</b>(또는 위쪽 <b>공유</b>) → <b>“Safari로 열기”</b>를 눌러 주세요.<br>카카오톡 안에서는 친구들·음악이 제대로 보이지 않을 수 있어요.';
+                    if (openBtn) {
+                        openBtn.textContent = '📋 주소 복사하기';
+                        openBtn.onclick = (e) => { e.preventDefault(); window.copyKakaoUrl(); };
+                    }
+                } else {
+                    if (title) title.textContent = '🌐 크롬(Chrome)으로 열어 주세요';
+                    if (desc) desc.innerHTML = '카카오톡 안에서는 친구들·음악이 제대로 보이지 않을 수 있어요.<br>아래 버튼을 누르면 크롬으로 이어서 열려요.';
+                    if (openBtn) {
+                        openBtn.textContent = '🌐 크롬으로 열기';
+                        openBtn.setAttribute('href', chromeIntentUrl());
+                    }
+                }
+                el.classList.remove('hidden');
+            }
+
+            let autoTried = false;
+            try { autoTried = sessionStorage.getItem('kakao-open-tried') === '1'; } catch (e) {}
+
+            if (isAndroid && !autoTried) {
+                try { sessionStorage.setItem('kakao-open-tried', '1'); } catch (e) {}
+                // ① 카카오톡이 공식 지원하는 '외부 브라우저로 열기' (가장 잘 열린다)
+                try { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); } catch (e) {}
+                // ② 조금 기다려도 그대로면 크롬 실행 주소로 한 번 더 시도
+                setTimeout(() => {
+                    if (document.hidden) return;
+                    try { location.href = chromeIntentUrl(); } catch (e) {}
+                }, 900);
+                // ③ 자동 전환이 막혔을 때를 위한 안내 버튼
+                setTimeout(() => { if (!document.hidden) showBanner('android'); }, 2300);
+            } else {
+                // iOS는 자동 이동이 막혀 있어 안내 배너로 알려 준다
+                setTimeout(() => showBanner(isAndroid ? 'android' : 'ios'), 700);
+            }
+        })();
+    </script>
 
     <!-- ========================================================= -->
     <!-- 0단계: 수업 방 고르기 (강사) — 학생은 선생님이 보여준 QR(?room=…&mode=student)로 바로 들어온다 -->
@@ -503,6 +621,11 @@
             <span>📱 좌우로 밀면 배경을 둘러볼 수 있어요</span>
             <button type="button" onclick="dismissPortraitHint()"
                 class="w-5 h-5 rounded-full bg-slate-800 text-slate-200 flex items-center justify-center text-[10px] leading-none shrink-0">✕</button>
+        </div>
+
+        <!-- 서버에 붙지 못했을 때(카톡 인앱 브라우저·학교 와이파이 등) 친구가 안 보이는 이유를 알려 준다 -->
+        <div id="cloud-offline-banner" class="hidden fixed left-1/2 -translate-x-1/2 z-30 top-[calc(0.5rem+env(safe-area-inset-top,0px)+2.6rem)] max-w-[92vw] px-3 py-1.5 rounded-full bg-rose-900/95 border border-rose-300/80 text-[11px] font-bold text-rose-50 shadow-xl text-center">
+            📴 서버에 연결되지 않아 친구들이 보이지 않아요
         </div>
 
         <!-- 2.5D 고화질 PNG 배경 + 원근감 걷기 캔버스 -->
@@ -850,6 +973,12 @@
         </div>
     </section>
 
+    <!-- 새 버전 알림: 카톡·인앱 브라우저가 옛 화면을 보여 줄 때 직접 새로고침 -->
+    <button type="button" id="version-banner" onclick="reloadToLatestVersion()"
+        class="hidden fixed left-1/2 -translate-x-1/2 z-[75] bottom-[calc(4.6rem+env(safe-area-inset-bottom,0px))] px-3.5 py-2 rounded-xl bg-emerald-500 text-slate-950 text-[11px] font-extrabold shadow-2xl border border-emerald-200 active:scale-95 transition-all">
+        🔄 새 버전이 있어요 · 새로고침
+    </button>
+
     <!-- ========================================================= -->
     <!-- Firebase 실시간 동기화 모듈 -->
     <!-- ========================================================= -->
@@ -928,19 +1057,27 @@
         }
 
         // 오래됐거나 유예 시간이 지난 캐릭터를 목록에서 지운다 (스냅샷 때 + 20초마다 따로 한 번)
+        //  ★ 기기 시계(Date.now()) 차이로 사람이 사라져 보이지 않도록,
+        //    다른 사람의 updatedAt(그 기기 시계)이 아니라 '이 화면에 마지막으로 변화가 도착한 시각(seenAt)'으로 판단한다.
+        //    그래서 스마트폰·PC의 시계가 몇 분 달라도 누가 보이는지가 갈리지 않는다.
         function pruneRemotePlayers(now) {
             const t = now || Date.now();
             Object.keys(window.remotePlayers || {}).forEach((id) => {
                 const p = window.remotePlayers[id];
                 if (!p) { delete window.remotePlayers[id]; return; }
                 if (p.leftAt && t - p.leftAt > PLAYER_REMOVE_GRACE_MS) { delete window.remotePlayers[id]; return; }
-                if (isPlayerDocStale(p.lastSeen, t)) delete window.remotePlayers[id];
+                const seen = (typeof p.seenAt === 'number') ? p.seenAt : 0;
+                if (seen && (t - seen) > PLAYER_STALE_MS) delete window.remotePlayers[id];
             });
         }
         window.pruneRemotePlayers = pruneRemotePlayers;
         setInterval(() => {
             if (!currentRoomId) return;
+            const before = Object.keys(window.remotePlayers || {}).length;
             pruneRemotePlayers(Date.now());
+            const after = Object.keys(window.remotePlayers || {}).length;
+            // 정리하면서 사라졌으면 인원 배지·참여자 목록도 함께 맞춘다 (숫자와 목록이 어긋나지 않게)
+            if (after !== before && typeof window.updateParticipantCount === 'function') window.updateParticipantCount();
         }, 20000);
 
         let currentRoomId = null;
@@ -1324,11 +1461,8 @@
                     }
                     if (id === window.appState.userId) return;
                     const data = change.doc.data();
-                    if (isPlayerDocStale(data.updatedAt, now)) {
-                        const stale = window.remotePlayers[id];
-                        if (stale && !stale.leftAt) stale.leftAt = now;
-                        return;
-                    }
+                    // 기기 시계 차이로 친구가 통째로 빠지지 않도록, updatedAt이 오래됐다는 이유로는 건너뛰지 않는다.
+                    // (오래된 문서 정리는 pruneRemotePlayers가 '이 화면에 도착한 시각' 기준으로 한다)
                     if (!window.remotePlayers[id]) {
                         window.remotePlayers[id] = {
                             id: id,
@@ -1344,6 +1478,7 @@
                             targetY: data.targetY ?? 0.84,
                             walkPhase: 0,
                             lastSeen: data.updatedAt,
+                            seenAt: now,
                             leftAt: 0
                         };
                     } else {
@@ -1353,6 +1488,7 @@
                         p.customMode = data.customMode || 'preset';
                         if (data.preset) p.preset = data.preset;
                         p.lastSeen = data.updatedAt;
+                        p.seenAt = now;      // 이 화면에 변화가 도착한 시각(로컬 기준)
                         p.leftAt = 0;   // 다시 살아났으면 유예 삭제 취소
                         if (data.customDataUrl !== undefined && p.customDataUrl !== data.customDataUrl) {
                             p.customDataUrl = data.customDataUrl;
@@ -2779,6 +2915,7 @@
         window.onCloudReady = function () {
             window.__cloudOnline = true;
             setSyncStatus('<span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span> 실시간 광장 서버 연결 완료');
+            if (typeof updateCloudStatusBanner === 'function') updateCloudStatusBanner();
             const gate = document.getElementById('step-room');
             if (gate && !gate.classList.contains('hidden')) {
                 setRoomGateStatus('');
@@ -5065,6 +5202,7 @@
             // 강사가 정한 채팅 켜기/끄기·금지어를 화면에 반영한다
             if (typeof applyChatAvailability === 'function') applyChatAvailability();
             if (typeof renderBannedWordsList === 'function') renderBannedWordsList();
+            if (typeof updateCloudStatusBanner === 'function') updateCloudStatusBanner();
             checkOrientationGuard();
 
             init2DWorld();
@@ -5563,11 +5701,15 @@
         function buildParticipantRoster() {
             const rows = [];
             const myName = window.appState.userName || '나';
-            rows.push({ name: myName, role: window.appState.role, isMe: true, kind: 'member' });
-            const others = Object.keys(window.remotePlayers || {}).map(id => window.remotePlayers[id]).filter(p => p && p.name);
-            others.forEach((p) => {
-                if (p.name === myName && (p.role || 'student') === window.appState.role) return;   // 내 캐릭터 중복 방지
-                rows.push({ name: p.name, role: p.role || 'student', isMe: false, kind: 'member' });
+            const myId = window.appState.userId;
+            rows.push({ id: myId, name: myName, role: window.appState.role, isMe: true, kind: 'member' });
+            // 같은 이름을 쓴 친구가 둘 있어도 목록에서 한 명을 지우지 않는다 (인원 배지와 목록이 똑같아야 함)
+            // 내 문서는 위에서 한 번만 넣으므로, 같은 uid만 건너뛴다
+            Object.keys(window.remotePlayers || {}).forEach((id) => {
+                if (id === myId) return;
+                const p = window.remotePlayers[id];
+                if (!p || !p.name) return;
+                rows.push({ id: id, name: p.name, role: p.role || 'student', isMe: false, kind: 'member' });
             });
             if (window.appState.showAiFriends && typeof aiFriends !== 'undefined' && Array.isArray(aiFriends)) {
                 aiFriends.forEach((ai) => rows.push({ name: ai.name, role: 'ai', isMe: false, kind: 'ai' }));
@@ -5615,6 +5757,13 @@
                 empty.className = 'text-center text-xs text-slate-400 py-6';
                 empty.textContent = '지금 함께 있는 사람이 없어요.';
                 box.appendChild(empty);
+            }
+            // 서버에 붙지 못한 상태면 "혼자인 게 아니라 연결이 끊긴 것"이라고 알려 준다
+            if (!window.__cloudOnline && !window.__soloMode) {
+                const warn = document.createElement('div');
+                warn.className = 'text-center text-[11px] font-bold text-rose-200 bg-rose-900/50 border border-rose-400/60 rounded-xl px-2.5 py-2 mt-1 leading-relaxed';
+                warn.textContent = '📴 서버에 연결되지 않아 친구 목록이 보이지 않아요. 크롬(Chrome)·사파리로 다시 열어 주세요.';
+                box.appendChild(warn);
             }
         }
 
@@ -6193,6 +6342,55 @@
                 if (input) setTimeout(() => { try { input.focus(); } catch (e) {} }, 60);
             }
         }
+
+        // =========================================================
+        // 6B. 서버 연결 상태 배너 · 새 버전(캐시) 알림
+        // =========================================================
+
+        // 서버에 붙지 못했으면 광장 위에 이유를 알려 준다 (친구가 안 보이는 상태를 오해하지 않게)
+        function updateCloudStatusBanner() {
+            const el = document.getElementById('cloud-offline-banner');
+            if (!el) return;
+            const show = !window.__cloudOnline && !window.__soloMode && isInWorldView();
+            el.classList.toggle('hidden', !show);
+        }
+        window.updateCloudStatusBanner = updateCloudStatusBanner;
+
+        // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
+        // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
+        const APP_BUILD = '2026-11-28-1';
+        let versionCheckedAt = 0;
+
+        async function checkForNewVersion(force) {
+            const now = Date.now();
+            if (!force && now - versionCheckedAt < 5 * 60 * 1000) return;
+            versionCheckedAt = now;
+            try {
+                const res = await fetch('./version.json?ts=' + now, { cache: 'no-store' });
+                if (!res.ok) return;
+                const data = await res.json();
+                if (!data || !data.build || data.build === APP_BUILD) return;
+                const el = document.getElementById('version-banner');
+                if (el) el.classList.remove('hidden');
+            } catch (e) {}
+        }
+        window.checkForNewVersion = checkForNewVersion;
+
+        function reloadToLatestVersion() {
+            try {
+                const u = new URL(location.href);
+                u.searchParams.set('v', String(Date.now()));   // 주소를 바꿔 캐시를 건너뛴다
+                location.replace(u.toString());
+            } catch (e) {
+                location.reload();
+            }
+        }
+        window.reloadToLatestVersion = reloadToLatestVersion;
+
+        setTimeout(() => checkForNewVersion(true), 4000);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) checkForNewVersion(false);
+        });
 
         // =========================================================
         // 7. 전체화면, 가로 회전 안내, QR 초대 모달, 기념사진 캡처
