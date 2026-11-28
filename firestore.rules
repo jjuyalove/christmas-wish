@@ -12,8 +12,9 @@ rules_version = '2';
 //
 // 원칙
 //   1. 수업 참여자(익명 로그인)는 자기 수업의 소원·채팅을 읽고 '새로 쓰기'만 할 수 있다.
-//   2. 방 설정 변경과 소원 삭제(소원초기화)는 만든 사람(ownerUid) 또는
+//   2. 방 설정 변경과 소원 삭제는 만든 사람(ownerUid) 또는
 //      강사 비밀번호를 확인해 등록된 기기(teacherUids)만 할 수 있다.
+//      단, 소원 하나는 그 소원을 쓴 본인(authorUid)도 지울 수 있다.
 //   3. players 문서는 자기 uid 문서만 쓸 수 있다.
 //   4. 그 밖의 경로(예전 단일 방 roomConfig/main 등)는 모두 막는다.
 //
@@ -80,20 +81,39 @@ service cloud.firestore {
         && request.resource.data.createdAt > 1700000000000;   // 2023년 이후(초 단위·문자열 저장 방지)
 
       // 강사 설정 변경: 테마·배경음악·가상친구·채팅 켜기/끄기·금지어·수업 이름
+      //  + 우리 반 음악(customTracks, bgmCustomUrl) + 수업 종료(ended, endedAt)
       allow update: if signedIn()
         && (request.auth.uid == resource.data.ownerUid || request.auth.uid in resource.data.teacherUids)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['title', 'theme', 'bgm', 'bgmSeq', 'showAiFriends', 'chatEnabled', 'bannedWords', 'updatedAt'])
+             .hasOnly(['title', 'theme', 'bgm', 'bgmSeq', 'showAiFriends', 'chatEnabled', 'bannedWords', 'updatedAt',
+                       'customTracks', 'bgmCustomUrl', 'ended', 'endedAt'])
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 120
         && request.resource.data.theme in ['christmas', 'rapunzel', 'meadow']
-        && request.resource.data.bgm in ['xmas', 'tangled', 'wind', 'off']
+        // 기본 곡 4가지 또는 강사가 넣은 곡(custom:{id})
+        && (request.resource.data.bgm in ['xmas', 'tangled', 'wind', 'off']
+            || (request.resource.data.bgm is string
+                && request.resource.data.bgm.matches('custom:[A-Za-z0-9_-]{1,40}')))
         && request.resource.data.showAiFriends is bool
         && (!('chatEnabled' in request.resource.data)
             || request.resource.data.chatEnabled is bool)
         && (!('bannedWords' in request.resource.data)
             || (request.resource.data.bannedWords is list
-                && request.resource.data.bannedWords.size() <= 60));
+                && request.resource.data.bannedWords.size() <= 60))
+        // 우리 반 음악 목록: 최대 10곡, 각 항목은 { id, title, url } 문자열
+        && (!('customTracks' in request.resource.data)
+            || (request.resource.data.customTracks is list
+                && request.resource.data.customTracks.size() <= 10))
+        && (!('bgmCustomUrl' in request.resource.data)
+            || request.resource.data.bgmCustomUrl == null
+            || (request.resource.data.bgmCustomUrl is string
+                && request.resource.data.bgmCustomUrl.size() <= 700000))
+        // 수업 종료 표시
+        && (!('ended' in request.resource.data)
+            || request.resource.data.ended is bool)
+        && (!('endedAt' in request.resource.data)
+            || (request.resource.data.endedAt is int
+                && request.resource.data.endedAt > 1700000000000));
 
       // 다른 기기에서 '수업 코드 + 강사 비밀번호'를 확인한 기기를 강사 기기로 추가.
       //  · 기존 강사 권한은 지울 수 없고(hasAll), 자기 uid만 더할 수 있으며, 최대 6대
@@ -140,7 +160,7 @@ service cloud.firestore {
         allow delete: if signedIn() && uid == request.auth.uid;
       }
 
-      // 하늘로 띄운 소원: 누구나 새로 쓰기만, 삭제는 강사만
+      // 하늘로 띄운 소원: 누구나 새로 쓰기만, 삭제는 강사 또는 쓴 사람 본인
       match /wishes/{wishId} {
         allow read: if signedIn();
         allow create: if signedIn()
@@ -148,15 +168,18 @@ service cloud.firestore {
           && request.resource.data.author is string
           && request.resource.data.author.size() >= 1
           && request.resource.data.author.size() <= 40
+          && request.resource.data.authorUid is string
+          && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 20000          // 글자 수 제한 없음(넉넉히 2만 자)
           && request.resource.data.createdAt is int;
-        allow delete: if isRoomTeacher();
+        allow delete: if isRoomTeacher()
+          || (signedIn() && resource.data.authorUid == request.auth.uid);
         allow update: if false;
       }
 
-      // 나무에 건 소원 카드: 누구나 새로 쓰기만, 삭제는 강사만
+      // 나무에 건 소원 카드: 누구나 새로 쓰기만, 삭제는 강사 또는 쓴 사람 본인
       match /tree_wishes/{wishId} {
         allow read: if signedIn();
         allow create: if signedIn()
@@ -164,11 +187,14 @@ service cloud.firestore {
           && request.resource.data.author is string
           && request.resource.data.author.size() >= 1
           && request.resource.data.author.size() <= 40
+          && request.resource.data.authorUid is string
+          && request.resource.data.authorUid == request.auth.uid
           && request.resource.data.text is string
           && request.resource.data.text.size() >= 1
           && request.resource.data.text.size() <= 20000
           && request.resource.data.createdAt is int;
-        allow delete: if isRoomTeacher();
+        allow delete: if isRoomTeacher()
+          || (signedIn() && resource.data.authorUid == request.auth.uid);
         allow update: if false;
       }
 

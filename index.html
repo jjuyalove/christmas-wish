@@ -598,6 +598,12 @@
                     🚫 금지어 <span id="banned-words-count" class="text-rose-200">0</span>
                 </button>
 
+                <!-- 우리 반만의 음악(직접 넣은 곡) 추가 · 학생 화면에도 같이 들린다 -->
+                <button type="button" id="music-add-btn" onclick="openMusicModal()" title="우리 반만의 음악을 넣고 학생들과 같이 들어요"
+                    class="bg-sky-800 hover:bg-sky-700 text-sky-50 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-sky-400/50 transition-all shadow whitespace-nowrap">
+                    🎵 음악 추가
+                </button>
+
                 <button type="button" onclick="clearTreeWishes()"
                     class="bg-amber-800 hover:bg-amber-700 text-amber-100 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-amber-400/40 transition-all shadow whitespace-nowrap">
                     🌳 소원초기화
@@ -612,13 +618,26 @@
                     class="bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-extrabold px-2.5 py-1.5 rounded-lg border border-sky-300 transition-all shadow whitespace-nowrap">
                     📱 학생 QR
                 </button>
+
+                <!-- 수업 종료: 접속 중인 학생이 모두 나가고, 링크로도 다시 못 들어온다 -->
+                <button type="button" onclick="endClass()" title="수업을 끝내고 학생을 모두 내보내요"
+                    class="bg-rose-700 hover:bg-rose-600 text-white text-xs font-extrabold px-2.5 py-1.5 rounded-lg border border-rose-300/60 transition-all shadow whitespace-nowrap">
+                    🛑 수업 종료
+                </button>
             </div>
         </div>
 
         <!-- 나무 소원 카드 터치 시 표시되는 가벼운 인라인 소원 말풍선 -->
+        <!-- (강사이거나 내가 쓴 소원이면 아래에 🗑️ 삭제 버튼이 함께 나온다) -->
         <div id="wish-card-tooltip" class="hidden fixed z-30 pointer-events-none px-3.5 py-2 rounded-2xl bg-[#050811]/95 border-2 border-amber-300 shadow-2xl text-center max-w-[240px] -translate-x-1/2 -translate-y-full">
             <div id="wish-tooltip-author" class="text-[11px] font-extrabold text-amber-300">✨ 친구의 소원</div>
             <div id="wish-tooltip-text" class="text-xs font-semibold text-white mt-0.5 break-words"></div>
+            <div id="wish-tooltip-actions" class="hidden mt-2 pt-1.5 border-t border-slate-600/70">
+                <button type="button" id="wish-tooltip-delete" onclick="deleteWishFromTooltip()"
+                    class="pointer-events-auto w-full px-2.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-extrabold shadow active:scale-95 transition-all">
+                    🗑️ 소원 삭제
+                </button>
+            </div>
         </div>
 
         <!-- 좌측 하단 채팅 켜기 버튼 -->
@@ -753,12 +772,91 @@
     </div>
 
     <!-- ========================================================= -->
+    <!-- 우리 반 음악 추가 모달 (선생님 전용) -->
+    <!--   넣은 곳: rooms/{roomId}.customTracks · 고른 곡이 커스텀이면 bgm: 'custom:{id}' -->
+    <!-- ========================================================= -->
+    <div id="music-modal" onclick="if (event.target === this) closeMusicModal()"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85">
+        <div class="w-full max-w-md glass-panel rounded-3xl p-5 space-y-3 border-2 border-sky-300/60 shadow-2xl max-h-[92vh] overflow-y-auto custom-scroll">
+            <div class="flex items-center justify-between">
+                <h3 class="font-jua text-xl text-sky-300">🎵 우리 반 음악</h3>
+                <button type="button" onclick="closeMusicModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm hover:bg-slate-700">✕</button>
+            </div>
+            <p class="text-[11px] text-slate-300 leading-relaxed">
+                넣은 곡은 <b class="text-sky-200">학생 화면에도 같이 들려요.</b> 최대 10곡까지 넣을 수 있어요.
+            </p>
+
+            <div id="custom-tracks-list" class="space-y-1.5 text-left"></div>
+            <p id="custom-tracks-empty" class="text-[11px] text-slate-400">아직 넣은 음악이 없어요.</p>
+
+            <div class="space-y-1.5 pt-2 border-t border-slate-700">
+                <label class="block text-xs font-bold text-slate-300 ml-1">곡 이름</label>
+                <input type="text" id="custom-track-title" maxlength="40" placeholder="예: 봄날의 왈츠" autocomplete="off"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 text-white text-sm font-bold placeholder-slate-500 border border-slate-600 focus:border-sky-400 focus:outline-none">
+
+                <label class="block text-xs font-bold text-slate-300 ml-1 pt-0.5">오디오 주소 (mp3 · ogg · m4a 직접 링크)</label>
+                <input type="url" id="custom-track-url" placeholder="https://.../music.mp3" autocomplete="off"
+                    class="w-full px-3 py-2 rounded-xl bg-slate-950 text-white text-[11px] font-medium placeholder-slate-500 border border-slate-600 focus:border-sky-400 focus:outline-none">
+
+                <div class="flex items-center gap-1.5 pt-0.5">
+                    <input type="file" id="custom-track-file" accept="audio/*" class="hidden" onchange="handleCustomTrackFile(event)">
+                    <button type="button" onclick="document.getElementById('custom-track-file').click()"
+                        class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold border border-slate-600 whitespace-nowrap">
+                        📁 파일 넣기
+                    </button>
+                    <span id="custom-track-file-name" class="text-[10px] text-slate-400 truncate">500KB 이하 파일만 (더 크면 주소로 넣어 주세요)</span>
+                </div>
+
+                <p id="custom-track-note" class="text-[10px] text-slate-400 leading-relaxed"></p>
+
+                <button type="button" onclick="addCustomTrackFromInputs()"
+                    class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow active:scale-95 transition-all">
+                    ➕ 목록에 넣기
+                </button>
+            </div>
+
+            <button type="button" onclick="closeMusicModal()" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">닫기</button>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 수업 종료 안내 화면 -->
+    <!--   강사가 🛑 수업 종료를 누르면 학생 화면이 이 화면으로 바뀌고, -->
+    <!--   QR 링크로 새로 들어와도 이 화면만 보인다. -->
+    <!-- ========================================================= -->
+    <section id="step-ended" class="hidden fixed inset-0 z-40 w-full h-[100dvh] flex items-center justify-center p-4 bg-[#070b16] overflow-hidden">
+        <img id="ended-bg-img" src="./image/xmas_bg.webp" onerror="this.style.display='none'" alt=""
+            class="absolute inset-0 w-full h-full object-cover opacity-25 pointer-events-none">
+        <div class="absolute inset-0 bg-gradient-to-b from-[#070b16]/85 via-[#0b132b]/80 to-[#070b16]/92 pointer-events-none"></div>
+
+        <div class="relative z-10 w-full max-w-md glass-panel rounded-[2rem] p-7 text-center space-y-3 border border-amber-300/40 shadow-2xl">
+            <div class="text-5xl animate-float">🎄</div>
+            <div id="ended-room-name" class="text-xs font-extrabold text-sky-200 break-words">🏫 수업</div>
+            <h2 class="font-jua text-2xl sm:text-3xl text-amber-300 leading-snug">수업이 종료되었습니다</h2>
+            <p class="text-sm text-slate-100 leading-relaxed">
+                참여해 주셔서 감사합니다.<br>
+                오늘 함께 걸어 준 시간, 오래 기억할게요.
+            </p>
+            <div class="grid grid-cols-1 gap-2 pt-1">
+                <button type="button" id="ended-reopen-btn" onclick="reopenClassFromEndedScreen()"
+                    class="hidden w-full py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base shadow active:scale-95 transition-all">
+                    🔓 수업 다시 열기
+                </button>
+                <button type="button" onclick="goHomeFromEndedScreen()"
+                    class="w-full py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-white font-extrabold text-base border border-slate-600 shadow active:scale-95 transition-all">
+                    🏠 홈으로
+                </button>
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================================= -->
     <!-- Firebase 실시간 동기화 모듈 -->
     <!-- ========================================================= -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
         import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, writeBatch, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, onSnapshot, addDoc, getDocs, writeBatch, query, orderBy, limit, where } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
         window.appState = window.appState || {
             userId: 'user_' + Math.random().toString(36).substring(2, 10),
@@ -776,6 +874,9 @@
             showAiFriends: true,
             chatEnabled: true,        // 강사 설정: 채팅 켜기/끄기 (기본 켜짐)
             bannedWords: [],         // 강사 설정: 소원·채팅 금지어
+            customTracks: [],        // 강사 설정: 우리 반 음악 목록 [{ id, title, url }]
+            bgmCustomUrl: null,      // 지금 트는 우리 반 음악 주소(bgm이 'custom:{id}'일 때)
+            ended: false,            // 강사가 수업을 종료했는지
             isLanternMode: true,
             enteredAt: Date.now(),
             isFirebaseReady: false
@@ -1335,8 +1436,59 @@
             openRoom,
             closeRoom,
             getRoomId: () => currentRoomId,
-            isOnline: () => !!(window.appState.isFirebaseReady && db && auth && auth.currentUser)
+            isOnline: () => !!(window.appState.isFirebaseReady && db && auth && auth.currentUser),
+            updateRoomFields: updateRoomFields,
+            deleteWish: deleteWishFromCloud
         };
+
+        // 방 문서의 일부 필드만 바꾼다 (수업 종료·다시 열기, 커스텀 음악 목록 등)
+        async function updateRoomFields(roomId, partial) {
+            if (writesDisabled()) return false;
+            if (!roomId || !window.appState.isFirebaseReady || !db || !auth || !auth.currentUser) return false;
+            try {
+                await setDoc(roomRef(roomId), { ...(partial || {}), updatedAt: Date.now() }, { merge: true });
+                return true;
+            } catch (e) {
+                reportCloudError('config', e);
+                return false;
+            }
+        }
+
+        // 소원 하나만 지운다 (강사 또는 글쓴이 본인 · 규칙이 이 범위만 허용)
+        //   · 나무 카드(tree_wishes) 문서와, 같은 소원의 하늘 풍등(wishes) 문서를 함께 지운다
+        //   · 글쓴이를 구분하는 값은 소원을 쓸 때 함께 저장한 authorUid다
+        async function deleteWishFromCloud(wish) {
+            if (!wish) return { ok: false, reason: 'missing', tree: 0, lanterns: 0 };
+            if (writesDisabled()) return { ok: false, reason: 'solo', tree: 0, lanterns: 0 };
+            if (!currentRoomId || !window.appState.isFirebaseReady || !db) {
+                return { ok: false, reason: 'offline', tree: 0, lanterns: 0 };
+            }
+            const roomId = currentRoomId;
+            try {
+                const treeRefs = [];
+                if (wish.docId) {
+                    treeRefs.push(doc(roomSubCol(roomId, 'tree_wishes'), wish.docId));
+                } else if (wish.wishId) {
+                    const snap = await getDocs(query(roomSubCol(roomId, 'tree_wishes'), where('wishId', '==', wish.wishId)));
+                    snap.forEach((d) => treeRefs.push(d.ref));
+                }
+                const lanternRefs = [];
+                if (wish.wishId) {
+                    const snap2 = await getDocs(query(roomSubCol(roomId, 'wishes'), where('clientWishId', '==', wish.wishId)));
+                    snap2.forEach((d) => lanternRefs.push(d.ref));
+                }
+                if (!treeRefs.length && !lanternRefs.length) {
+                    return { ok: false, reason: 'missing', tree: 0, lanterns: 0 };
+                }
+                const batch = writeBatch(db);
+                treeRefs.forEach((r) => batch.delete(r));
+                lanternRefs.forEach((r) => batch.delete(r));
+                await batch.commit();
+                return { ok: true, tree: treeRefs.length, lanterns: lanternRefs.length };
+            } catch (e) {
+                return { ok: false, reason: errorCode(e), tree: 0, lanterns: 0 };
+            }
+        }
 
         // =========================================================
         // 내 캐릭터 위치·모습 동기화
@@ -1413,10 +1565,13 @@
                 return false;
             }
             const now = Date.now();
+            // 소원을 쓴 사람의 uid — 규칙이 '내 소원만 지우기'를 허용할 때 이 값을 본다
+            const authorUid = (auth && auth.currentUser) ? auth.currentUser.uid : (window.appState.userId || '');
             try {
                 await addDoc(roomSubCol(currentRoomId, 'wishes'), {
                     clientWishId: wishId,
                     author: String(author || '친구').slice(0, 10),
+                    authorUid: authorUid,
                     text: String(text || ''),          // 글자 수 제한 없음(규칙도 2만 자까지 허용)
                     startX,
                     startY,
@@ -1428,6 +1583,7 @@
                 await addDoc(roomSubCol(currentRoomId, 'tree_wishes'), {
                     wishId,
                     author: String(author || '친구').slice(0, 10),
+                    authorUid: authorUid,
                     text: String(text || ''),          // 글자 수 제한 없음
                     cardColor,
                     slotSeed: Math.random(),
@@ -1591,6 +1747,9 @@
             showAiFriends: true,
             chatEnabled: true,        // 강사 설정: 채팅 켜기/끄기 (기본 켜짐)
             bannedWords: [],         // 강사 설정: 소원·채팅 금지어
+            customTracks: [],        // 강사 설정: 우리 반 음악 목록 [{ id, title, url }]
+            bgmCustomUrl: null,      // 지금 트는 우리 반 음악 주소(bgm이 'custom:{id}'일 때)
+            ended: false,            // 강사가 수업을 종료했는지
             isLanternMode: true,
             enteredAt: Date.now(),
             isFirebaseReady: false
@@ -1838,11 +1997,71 @@
             } catch (e) {}
         }
 
+        // ── 우리 반 음악(강사가 직접 넣은 곡) ──
+        //   rooms/{roomId}.customTracks = [{ id, title, url }]  (최대 10곡)
+        //   고른 곡이 커스텀이면 bgm = 'custom:{id}', bgmCustomUrl = 그 주소
+        function normalizeCustomTracks(list) {
+            if (!Array.isArray(list)) return [];
+            const out = [];
+            list.forEach((t) => {
+                if (!t || typeof t !== 'object') return;
+                const id = String(t.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
+                const url = String(t.url || '').trim().slice(0, 700000);
+                if (!id || !url) return;
+                out.push({ id: id, title: String(t.title || '우리 반 음악').slice(0, 40), url: url });
+            });
+            return out.slice(0, 10);
+        }
+        window.normalizeCustomTracks = normalizeCustomTracks;
+
+        function getCustomTrack(id) {
+            const key = String(id || '');
+            const list = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
+            for (let i = 0; i < list.length; i++) {
+                if (list[i] && list[i].id === key) return list[i];
+            }
+            return null;
+        }
+        window.getCustomTrack = getCustomTrack;
+
+        // bgm 값이 'custom:{id}'면 그 곡의 실제 주소를 돌려준다 (아니면 기본 음악 파일)
+        function resolveBgmSrc(trackKey) {
+            const key = String(trackKey || '');
+            if (key.indexOf('custom:') === 0) {
+                const t = getCustomTrack(key.slice(7));
+                if (t && t.url) return t.url;
+                return window.appState.bgmCustomUrl || '';
+            }
+            return MUSIC_FILES[key] || MUSIC_FILES.xmas;
+        }
+        window.resolveBgmSrc = resolveBgmSrc;
+
         // 방 설정 한 묶음(테마·배경음악·가상친구)을 화면에 적용한다.
         function applyRoomConfig(cfg) {
             if (!cfg) return;
 
+            // 강사가 수업을 끝냈으면 어떤 화면에 있든 바로 종료 안내로 넘긴다 (학생 전원 퇴장)
+            if (cfg.ended === true) {
+                if (typeof handleRoomEnded === 'function') handleRoomEnded(cfg);
+                return;
+            }
+
             if (cfg.title) window.appState.roomTitle = String(cfg.title).slice(0, 40);
+
+            // 우리 반 음악 목록 (필드가 없으면 지금 목록 유지 — 예전에 만든 방)
+            if (Array.isArray(cfg.customTracks)) {
+                const next = normalizeCustomTracks(cfg.customTracks);
+                const prev = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
+                const sig = (l) => l.map((t) => t.id + '|' + t.title + '|' + t.url.length).join('§');
+                if (sig(next) !== sig(prev)) window.appState.customTracks = next;
+            } else if (!Array.isArray(window.appState.customTracks)) {
+                window.appState.customTracks = [];
+            }
+            if (typeof cfg.bgmCustomUrl === 'string' && cfg.bgmCustomUrl) {
+                window.appState.bgmCustomUrl = cfg.bgmCustomUrl;
+            }
+            if (typeof renderCustomTracksList === 'function') renderCustomTracksList();
+            if (typeof renderBgmSelectOptions === 'function') renderBgmSelectOptions();
 
             if (cfg.theme && THEME_IMAGE_FILES[cfg.theme]) {
                 applyThemeToScreen(cfg.theme);
@@ -1854,6 +2073,8 @@
             if (bgmChanged && typeof applyBgmTrack === 'function') {
                 window.appState.bgmSeq = cfg.bgmSeq || window.appState.bgmSeq || 0;
                 applyBgmTrack(cfg.bgm, true, { fromRemote: true });
+            } else if (cfg.bgm && typeof renderBgmSelectOptions === 'function') {
+                renderBgmSelectOptions();
             }
 
             if (typeof cfg.showAiFriends === 'boolean' && cfg.showAiFriends !== window.appState.showAiFriends) {
@@ -2133,7 +2354,7 @@
         function showRoomGate(focusPanel) {
             const gate = document.getElementById('step-room');
             if (!gate) return;
-            ['step-login', 'step-character', 'step-world'].forEach((id) => {
+            ['step-login', 'step-character', 'step-world', 'step-ended'].forEach((id) => {
                 const el = document.getElementById(id);
                 if (el) el.classList.add('hidden');
             });
@@ -2206,6 +2427,8 @@
             hideRoomGate();
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-world').classList.add('hidden');
+            const endedEl = document.getElementById('step-ended');
+            if (endedEl) endedEl.classList.add('hidden');
             document.getElementById('step-login').classList.remove('hidden');
             updateRoomBadges();
             checkOrientationGuard();
@@ -2235,13 +2458,15 @@
             setRoomGateStatus('수업 방을 만드는 중...');
             if (pwEl) pwEl.value = '';
             if (pw2El) pw2El.value = '';
+            // 앞 수업에서 틀던 '우리 반 음악'은 이 방의 곡 목록에 없으므로 기본 곡으로 시작한다
+            const startBgm = (String(window.appState.bgm || '').indexOf('custom:') === 0) ? 'xmas' : (window.appState.bgm || 'xmas');
             try {
                 const res = await window.wishCloud.createRoom({
                     roomId: code,
                     title: title,
                     password: pw,
                     theme: window.appState.theme || 'christmas',
-                    bgm: window.appState.bgm || 'xmas',
+                    bgm: startBgm,
                     showAiFriends: true
                 });
                 if (!res || !res.ok) {
@@ -2318,6 +2543,31 @@
                 roomGateError('수업 정보를 불러오지 못했어요.');
                 return;
             }
+
+            // 이미 끝낸 수업이면 다시 열지 물어본다 (강사가 실수로 눌렀을 때 구제)
+            if (data.ended === true) {
+                const wantReopen = (typeof window.confirm === 'function')
+                    ? window.confirm('종료된 수업입니다. 다시 열까요?\n\n확인을 누르면 학생들이 다시 들어올 수 있어요.')
+                    : false;
+                if (!wantReopen) {
+                    showRoomGate();
+                    setRoomGateStatus('종료된 수업이에요. 다시 열거나 새 수업을 만들어 주세요.', true);
+                    return;
+                }
+                let reopened = false;
+                try {
+                    reopened = (window.wishCloud && typeof window.wishCloud.updateRoomFields === 'function')
+                        ? await window.wishCloud.updateRoomFields(roomId, { ended: false, endedAt: Date.now() })
+                        : false;
+                } catch (e) { reopened = false; }
+                if (!reopened) {
+                    showRoomGate();
+                    roomGateError('수업을 다시 열지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.');
+                    return;
+                }
+                data = Object.assign({}, data, { ended: false });
+            }
+
             if (!isTeacherOfRoom(data)) {
                 // 이 기기는 강사 기기로 등록되어 있지 않다 → 비밀번호를 다시 받는다
                 forgetTeacherRoom(roomId);
@@ -2330,6 +2580,8 @@
             window.appState.role = 'teacher';
             window.appState.isTeacherAuthed = true;
             window.appState.roomId = roomId;
+            window.appState.ended = false;
+            window.__roomEndedShown = false;
             window.appState.roomTitle = (data && data.title) ? String(data.title).slice(0, 40) : roomId;
             window.__soloMode = false;
             rememberTeacherRoom(roomId, window.appState.roomTitle);
@@ -2368,9 +2620,26 @@
                 data = res.data;
             }
 
+            // 이미 끝난 수업: 이름·캐릭터 화면으로 들어가지 않고 곧바로 종료 안내만 보여 준다
+            if (data && data.ended === true) {
+                window.appState.role = 'student';
+                window.appState.isTeacherAuthed = false;
+                window.appState.roomId = roomId;
+                window.appState.roomTitle = data.title ? String(data.title).slice(0, 40) : roomId;
+                window.appState.ended = true;
+                lastSessionSaveAt = 0;
+                try { localStorage.removeItem(WISH_SESSION_KEY); } catch (e) {}
+                try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+                hideRoomGate();
+                showEndedScreen(window.appState.roomTitle, false);
+                return;
+            }
+
             window.appState.role = 'student';
             window.appState.isTeacherAuthed = false;
             window.appState.roomId = roomId;
+            window.appState.ended = false;
+            window.__roomEndedShown = false;
             window.appState.roomTitle = (data && data.title) ? String(data.title).slice(0, 40) : roomId;
             window.__soloMode = false;
             markStudentRoom(roomId);
@@ -2423,6 +2692,7 @@
                 : key === 'chat' ? '⚠️ 채팅을 서버에 보내지 못했어요. 연결을 확인해 주세요.'
                 : key === 'wipe' ? '⚠️ 소원을 지우지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.'
                 : key === 'config' ? '⚠️ 수업 설정을 서버에 저장하지 못했어요.'
+                : key === 'wishDelete' ? '⚠️ 소원을 지우지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.'
                 : key === 'player' ? '⚠️ 내 캐릭터 위치를 서버에 보내지 못했어요.'
                 : '⚠️ 서버 연결이 잠시 끊겼어요. 자동으로 다시 연결할게요.';
             if (typeof showToast === 'function') showToast(msg, 5200);
@@ -2497,7 +2767,7 @@
 
         // 안전장치: 어떤 이유로 시작 화면 결정이 끝나지 않아도 빈 화면에 갇히지 않게 한다
         setTimeout(() => {
-            const ids = ['step-room', 'step-login', 'step-character', 'step-world'];
+            const ids = ['step-room', 'step-login', 'step-character', 'step-world', 'step-ended'];
             const anyVisible = ids.some((id) => {
                 const el = document.getElementById(id);
                 return !!el && !el.classList.contains('hidden');
@@ -2784,8 +3054,10 @@
         function applyBgmTrack(trackKey, forcePlay, opts) {
             const fromRemote = !!(opts && opts.fromRemote);
             window.appState.bgm = trackKey;
+            if (typeof renderBgmSelectOptions === 'function') renderBgmSelectOptions();
             const bSel = document.getElementById('bgm-select');
             if (bSel) bSel.value = trackKey;
+            const isCustom = String(trackKey || '').indexOf('custom:') === 0;
 
             // 학생이 직접 음악을 껐다면 강사가 곡을 바꿔도 소리를 되살리지 않는다 (곡 정보만 갱신)
             if (fromRemote && bgmUserMuted) {
@@ -2822,22 +3094,57 @@
             bgmNeedsGesture = false;
             updateBgmIconUI();
 
-            const srcUrl = MUSIC_FILES[trackKey] || MUSIC_FILES.xmas;
+            const srcUrl = resolveBgmSrc(trackKey);
+            if (!srcUrl) {
+                // 곡 정보를 찾지 못함(강사가 지운 곡 등) → 다른 곡을 대신 틀지 않고 조용히 멈춘다
+                isBgmPlaying = false;
+                bgmUsingSynth = false;
+                updateBgmIconUI();
+                if (typeof showToast === 'function') {
+                    showToast('🎵 이 음악의 주소를 찾지 못했어요. 선생님이 곡을 지우셨는지 확인해 주세요.', 4200);
+                }
+                return;
+            }
             try {
                 bgmAudioEl = new Audio(srcUrl);
                 bgmAudioEl.loop = true;
                 bgmAudioEl.volume = 0.55;
                 bgmUsingSynth = false;
                 bgmAudioEl.onerror = () => {
-                    if (bgmSessionId === mySession && isBgmPlaying) {
-                        startFallbackSynthBgm(trackKey, mySession);
+                    if (bgmSessionId !== mySession || !isBgmPlaying) return;
+                    if (isCustom) {
+                        // 커스텀 곡은 백업 오르골을 쓰지 않는다(다른 곡이 흘러 혼란) → 무음 + 안내
+                        isBgmPlaying = false;
+                        bgmUsingSynth = false;
+                        updateBgmIconUI();
+                        if (typeof showToast === 'function') {
+                            showToast('🎵 음악을 불러오지 못했어요. 주소(파일 링크)가 맞는지 확인해 주세요. 잠시 무음으로 둘게요.', 6000);
+                        }
+                        return;
                     }
+                    startFallbackSynthBgm(trackKey, mySession);
                 };
                 const playPromise = bgmAudioEl.play();
                 if (playPromise && typeof playPromise.catch === 'function') {
                     playPromise.catch((err) => {
                         if (bgmSessionId !== mySession || !isBgmPlaying) return;
                         const blocked = err && (err.name === 'NotAllowedError' || err.name === 'AbortError');
+                        if (isCustom) {
+                            // 우리 반 음악은 백업 오르골을 쓰지 않는다 (다른 곡이 나오면 더 혼란스럽다)
+                            if (blocked) {
+                                bgmNeedsGesture = true;
+                                if (isInWorldView() && typeof showToast === 'function') {
+                                    showToast('🔊 배경음악을 켜려면 화면을 한 번 눌러 주세요', 3500);
+                                }
+                            } else {
+                                isBgmPlaying = false;
+                                updateBgmIconUI();
+                                if (typeof showToast === 'function') {
+                                    showToast('🎵 음악을 재생하지 못했어요. 주소(파일 링크)를 확인해 주세요.', 5200);
+                                }
+                            }
+                            return;
+                        }
                         if (blocked) {
                             // 자동재생 정책에 막힘 → 첫 터치 때 이어서 재생한다
                             bgmNeedsGesture = true;
@@ -2853,6 +3160,11 @@
                     });
                 }
             } catch (e) {
+                if (isCustom) {
+                    isBgmPlaying = false;
+                    updateBgmIconUI();
+                    return;
+                }
                 startFallbackSynthBgm(trackKey, mySession);
             }
         }
@@ -2923,6 +3235,11 @@
             const track = window.appState.bgm || 'xmas';
             // 백업 오르골로 나오던 중이었으면 그 곡을 처음부터 다시 튼다
             if (bgmUsingSynth || !bgmAudioEl) {
+                if (String(track).indexOf('custom:') === 0) {
+                    // 우리 반 음악은 오르골 대신 원래 곡으로 다시 시도한다
+                    applyBgmTrack(track, true);
+                    return;
+                }
                 startFallbackSynthBgm(track, ++bgmSessionId);
                 return;
             }
@@ -3045,6 +3362,9 @@
             if (typeof window.removeMyPlayerFromCloud === 'function') window.removeMyPlayerFromCloud();
             document.getElementById('step-world').classList.add('hidden');
             document.getElementById('step-character').classList.add('hidden');
+            const endedSec = document.getElementById('step-ended');
+            if (endedSec) endedSec.classList.add('hidden');
+            window.__roomEndedShown = false;
             checkOrientationGuard();
 
             if (wasTeacher && window.appState.roomId !== 'local') {
@@ -3070,9 +3390,10 @@
         function changeTeacherTheme(newTheme) {
             applyThemeToScreen(newTheme);
 
-            // 테마를 바꾸면 어울리는 음악이 따라가되, 강사가 '음악 끄기'를 골랐으면 건드리지 않는다
+            // 테마를 바꾸면 어울리는 음악이 따라가되, 강사가 '음악 끄기'나 '우리 반 음악'을 골랐으면 건드리지 않는다
             let mappedBgm = window.appState.bgm;
-            if (window.appState.bgm !== 'off') {
+            const keepCustom = String(window.appState.bgm || '').indexOf('custom:') === 0;
+            if (window.appState.bgm !== 'off' && !keepCustom) {
                 const autoBgmMap = { christmas: 'xmas', rapunzel: 'tangled', meadow: 'wind' };
                 mappedBgm = autoBgmMap[newTheme] || 'xmas';
             }
@@ -3094,12 +3415,19 @@
             window.appState.bgmSeq = (window.appState.bgmSeq || 0) + 1;
             bgmUserMuted = false;
             try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
+            // 우리 반 음악을 고르면 그 곡의 주소도 함께 기억해 둔다 (학생 화면도 이 주소로 튼다)
+            const isCustom = String(newBgm || '').indexOf('custom:') === 0;
+            if (isCustom) {
+                const t = getCustomTrack(String(newBgm).slice(7));
+                const nextUrl = t ? t.url : (window.appState.bgmCustomUrl || null);
+                // 파일(data:)로 넣은 곡은 목록(customTracks)에만 둔다 — 같은 음악을 두 번 저장하면 방 문서가 1MB를 넘는다
+                window.appState.bgmCustomUrl = (nextUrl && nextUrl.indexOf('data:') !== 0) ? nextUrl : null;
+            }
             applyBgmTrack(newBgm, true);
             if (typeof window.syncRoomStateToCloud === 'function') {
-                window.syncRoomStateToCloud({
-                    bgm: newBgm,
-                    bgmSeq: window.appState.bgmSeq
-                });
+                const patch = { bgm: newBgm, bgmSeq: window.appState.bgmSeq };
+                if (isCustom && window.appState.bgmCustomUrl) patch.bgmCustomUrl = window.appState.bgmCustomUrl;
+                window.syncRoomStateToCloud(patch);
             }
         }
 
@@ -3706,18 +4034,48 @@
         }
         window.getMyPlayerCloudPayload = getMyPlayerCloudPayload;
 
+        // =========================================================
+        // 소원 카드 하나 지우기 (강사 · 또는 자기가 쓴 소원)
+        //   · 강사(isTeacherViewer)는 누구 소원이든, 학생은 내가 쓴 소원만 지울 수 있다
+        //   · 서버 규칙도 같은 범위만 허용한다 (teacherUids 또는 authorUid == 내 uid)
+        // =========================================================
+        let wishTooltipWish = null;
+
+        function canDeleteWish(wish) {
+            if (!wish) return false;
+            if (isTeacherViewer()) return true;
+            const uid = window.appState.userId;
+            return !!(uid && wish.authorUid && wish.authorUid === uid);
+        }
+        window.canDeleteWish = canDeleteWish;
+
         function showWishTooltipAtScreen(wish, screenX, screenY) {
             const tip = document.getElementById('wish-card-tooltip');
             const authEl = document.getElementById('wish-tooltip-author');
             const textEl = document.getElementById('wish-tooltip-text');
             if (!tip || !authEl || !textEl) return;
 
-            authEl.textContent = `✨ ${wish.author || '친구'}님의 소원`;
-            const fullText = String(wish.text || '');
+            wishTooltipWish = wish || null;
+            const authorText = (wish && wish.author) ? wish.author : '친구';
+            const isMine = !!(wish && wish.authorUid && wish.authorUid === window.appState.userId);
+            authEl.textContent = `✨ ${authorText}님의 소원` + (isMine ? ' (내가 쓴 소원)' : '');
+            const fullText = String((wish && wish.text) || '');
             // 아주 긴 소원은 말풍선이 화면을 다 덮지 않게 앞부분만 보여 준다
             textEl.textContent = Array.from(fullText).length > 300
                 ? Array.from(fullText).slice(0, 300).join('') + '…'
                 : fullText;
+
+            // 지울 수 있는 소원이면 삭제 버튼을 보여 주고, 버튼을 누를 수 있게 말풍선을 살려 둔다
+            const deletable = canDeleteWish(wish);
+            const actions = document.getElementById('wish-tooltip-actions');
+            const delBtn = document.getElementById('wish-tooltip-delete');
+            if (actions) actions.classList.toggle('hidden', !deletable);
+            if (delBtn) {
+                delBtn.disabled = false;
+                delBtn.textContent = isTeacherViewer() ? '🗑️ 이 소원 삭제' : '🗑️ 내 소원 삭제';
+            }
+            tip.classList.toggle('pointer-events-auto', deletable);
+
             tip.style.left = Math.max(120, Math.min(window.innerWidth - 120, screenX)) + 'px';
             tip.style.top = Math.max(75, screenY - 12) + 'px';
             tip.classList.remove('hidden');
@@ -3725,13 +4083,78 @@
             clearTimeout(tip._hideTimer);
             tip._hideTimer = setTimeout(() => {
                 tip.classList.add('hidden');
-            }, 4200);
+            }, deletable ? 15000 : 4200);
         }
 
         function hideWishTooltip() {
             const tip = document.getElementById('wish-card-tooltip');
             if (tip) tip.classList.add('hidden');
         }
+
+        // 화면(나무 카드 · 하늘 풍등)에서만 먼저 치운다 (서버 삭제는 deleteWishFromCloud가 한다)
+        function removeWishFromScreen(wish) {
+            if (!wish) return;
+            const arr = Array.isArray(window.treeWishes) ? window.treeWishes : [];
+            window.treeWishes = arr.filter((w) => {
+                if (!w) return false;
+                if (wish.wishId && w.wishId === wish.wishId) return false;
+                if (wish.docId && w.docId === wish.docId) return false;
+                return true;
+            });
+            if (wish.wishId && Array.isArray(window.lanterns)) {
+                for (let i = window.lanterns.length - 1; i >= 0; i--) {
+                    if (window.lanterns[i] && window.lanterns[i].id === wish.wishId) window.lanterns.splice(i, 1);
+                }
+            }
+            hideWishTooltip();
+        }
+
+        async function deleteWishFromTooltip() {
+            const wish = wishTooltipWish;
+            if (!wish) return;
+            const canTeach = isTeacherViewer();
+            const mine = !!(wish.authorUid && wish.authorUid === window.appState.userId);
+            if (!canTeach && !mine) {
+                if (typeof showToast === 'function') showToast('소원은 선생님이나 쓴 친구만 지울 수 있어요.', 3200);
+                return;
+            }
+
+            const chars = Array.from(String(wish.text || ''));
+            const preview = chars.slice(0, 40).join('') + (chars.length > 40 ? '…' : '');
+            const question = (mine && !canTeach) ? '내 소원을 지울까요?' : '이 소원을 지울까요?';
+            if (typeof window.confirm === 'function'
+                && !window.confirm(question + '\n\n「' + preview + '」\n\n지우면 되돌릴 수 없어요.')) return;
+
+            const btn = document.getElementById('wish-tooltip-delete');
+            if (btn) { btn.disabled = true; btn.textContent = '지우는 중...'; }
+
+            removeWishFromScreen(wish);
+
+            // 서버 없이 보는 연습 모드: 화면에서만 지운다
+            if (window.__soloMode || !window.wishCloud || typeof window.wishCloud.deleteWish !== 'function') {
+                if (typeof showToast === 'function') showToast('🗑️ 소원을 지웠어요', 2400);
+                return;
+            }
+
+            const res = await window.wishCloud.deleteWish(wish);
+            if (res && res.ok) {
+                if (typeof showToast === 'function') showToast('🗑️ 소원을 지웠어요', 2400);
+                return;
+            }
+            // 실패하면 서버 상태로 되돌려 화면과 실제가 어긋나지 않게 한다
+            if (typeof window.reloadTreeWishesFromServer === 'function') window.reloadTreeWishesFromServer();
+            const reason = res && res.reason ? String(res.reason) : '';
+            if (typeof showToast === 'function') {
+                if (reason.indexOf('permission-denied') >= 0) {
+                    showToast('소원을 지울 권한이 없어요. 선생님이나 쓴 친구만 지울 수 있어요. (규칙이 예전 것이라면 새 규칙을 꼭 붙여 주세요)', 7000);
+                } else if (reason.indexOf('missing') >= 0) {
+                    showToast('이미 지워진 소원이에요.', 3200);
+                } else {
+                    showToast('소원을 지우지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.', 6000);
+                }
+            }
+        }
+        window.deleteWishFromTooltip = deleteWishFromTooltip;
 
         function wrapWishLines(text, maxChars) {
             const chars = Array.from(text || '');
@@ -4618,6 +5041,10 @@
             }
 
             window.appState.enteredAt = Date.now();
+            window.__roomEndedShown = false;
+            window.appState.ended = false;
+            const endedSection = document.getElementById('step-ended');
+            if (endedSection) endedSection.classList.add('hidden');
             document.getElementById('step-login').classList.add('hidden');
             document.getElementById('step-character').classList.add('hidden');
             document.getElementById('step-world').classList.remove('hidden');
@@ -4936,6 +5363,7 @@
                 window.treeWishes.push({
                     wishId,
                     author,
+                    authorUid: window.appState.userId,
                     text,
                     cardColor,
                     createdAt: Date.now()
@@ -5309,6 +5737,441 @@
             if (modal) modal.classList.add('hidden');
         }
         window.closeBannedWordsModal = closeBannedWordsModal;
+
+        // =========================================================
+        // 7B. 우리 반 음악 (강사가 직접 넣은 곡 — 학생 화면에도 같이 들린다)
+        //   rooms/{roomId}.customTracks = [{ id, title, url }]  (최대 10곡)
+        //   고른 곡이 커스텀이면 bgm = 'custom:{id}', bgmCustomUrl = 그 주소
+        // =========================================================
+        const CUSTOM_TRACK_MAX = 10;
+        const CUSTOM_TRACK_FILE_MAX_BYTES = 500 * 1024;      // 500KB 이하 파일만 데이터 주소로 허용
+        const CUSTOM_TRACKS_DOC_BUDGET = 900000;             // 방 문서 1MB 한도 안쪽으로 여유를 둔다
+        const BGM_BUILTIN_OPTIONS = [
+            { value: 'xmas', label: '🎵 크리스마스 음악' },
+            { value: 'tangled', label: '🎵 라푼젤 음악' },
+            { value: 'wind', label: '🎵 잔잔한 음악' },
+            { value: 'off', label: '🔇 음악 끄기' }
+        ];
+
+        // 강사 패널의 음악 목록에 '우리 반 음악'을 함께 넣는다 (목록이 바뀔 때만 다시 그린다)
+        function renderBgmSelectOptions() {
+            const sel = document.getElementById('bgm-select');
+            if (!sel) return;
+            const tracks = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
+            const opts = BGM_BUILTIN_OPTIONS.slice();
+            tracks.forEach((t) => opts.push({ value: 'custom:' + t.id, label: '🎧 ' + (t.title || '우리 반 음악') }));
+            const sig = opts.map((o) => o.value + '|' + o.label).join('§');
+            if (sel._wishSig !== sig) {
+                sel._wishSig = sig;
+                sel.innerHTML = '';
+                opts.forEach((o) => {
+                    const el = document.createElement('option');
+                    el.value = o.value;
+                    el.textContent = o.label;
+                    sel.appendChild(el);
+                });
+            }
+            const want = window.appState.bgm || 'xmas';
+            let has = false;
+            for (let i = 0; i < sel.options.length; i++) {
+                if (sel.options[i].value === want) { has = true; break; }
+            }
+            sel.value = has ? want : 'xmas';
+        }
+        window.renderBgmSelectOptions = renderBgmSelectOptions;
+
+        function renderCustomTracksList() {
+            const box = document.getElementById('custom-tracks-list');
+            const empty = document.getElementById('custom-tracks-empty');
+            if (!box) return;
+            const tracks = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
+            box.innerHTML = '';
+            tracks.forEach((t) => {
+                const playing = window.appState.bgm === 'custom:' + t.id;
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-1.5 px-2 py-1.5 rounded-xl border '
+                    + (playing ? 'bg-sky-900/70 border-sky-400' : 'bg-slate-900/85 border-slate-700');
+
+                const pick = document.createElement('button');
+                pick.type = 'button';
+                pick.className = 'flex-1 min-w-0 text-left';
+                pick.onclick = () => selectCustomTrack(t.id);
+                const title = document.createElement('div');
+                title.className = 'text-xs font-extrabold text-white truncate';
+                title.textContent = (playing ? '🔊 ' : '🎧 ') + (t.title || '우리 반 음악');
+                const sub = document.createElement('div');
+                sub.className = 'text-[10px] text-slate-400 truncate';
+                sub.textContent = t.url.indexOf('data:') === 0 ? '파일로 넣은 음악 (방 문서에 저장됨)' : t.url;
+                pick.appendChild(title);
+                pick.appendChild(sub);
+
+                const del = document.createElement('button');
+                del.type = 'button';
+                del.className = 'w-7 h-7 rounded-lg bg-rose-800 hover:bg-rose-700 text-white text-xs font-bold shrink-0';
+                del.textContent = '✕';
+                del.title = '이 곡 지우기';
+                del.onclick = () => removeCustomTrack(t.id);
+
+                row.appendChild(pick);
+                row.appendChild(del);
+                box.appendChild(row);
+            });
+            if (empty) empty.classList.toggle('hidden', tracks.length > 0);
+        }
+        window.renderCustomTracksList = renderCustomTracksList;
+
+        function openMusicModal() {
+            if (!isTeacherViewer()) {
+                if (typeof showToast === 'function') showToast('음악은 선생님만 넣을 수 있어요.', 3000);
+                return;
+            }
+            renderCustomTracksList();
+            const note = document.getElementById('custom-track-note');
+            if (note) {
+                note.textContent = '주소는 .mp3 / .ogg / .m4a 파일의 직접 링크를 넣어 주세요. (유튜브·구글 드라이브 공유 주소는 재생되지 않아요) 500KB 이하 파일은「📁 파일 넣기」로도 넣을 수 있어요.';
+                note.className = 'text-[10px] text-slate-400 leading-relaxed';
+            }
+            const modal = document.getElementById('music-modal');
+            if (modal) modal.classList.remove('hidden');
+        }
+        window.openMusicModal = openMusicModal;
+
+        function closeMusicModal() {
+            const modal = document.getElementById('music-modal');
+            if (modal) modal.classList.add('hidden');
+        }
+        window.closeMusicModal = closeMusicModal;
+
+        function customTrackChars(list) {
+            return (list || []).reduce((n, t) => n + String(t.id || '').length + String(t.title || '').length + String(t.url || '').length, 0);
+        }
+
+        async function saveCustomTracks() {
+            if (!window.appState.roomId || window.appState.roomId === 'local') {
+                if (typeof showToast === 'function') showToast('수업 방에 들어간 뒤에 음악을 저장할 수 있어요.', 3600);
+                return false;
+            }
+            if (typeof window.syncRoomStateToCloud !== 'function') return false;
+            const ok = await window.syncRoomStateToCloud({ customTracks: window.appState.customTracks || [] });
+            if (!ok && typeof showToast === 'function') {
+                showToast('음악 목록을 서버에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 5000);
+            }
+            return !!ok;
+        }
+
+        async function addCustomTrackFromInputs() {
+            if (!isTeacherViewer()) return false;
+            const titleEl = document.getElementById('custom-track-title');
+            const urlEl = document.getElementById('custom-track-url');
+            const note = document.getElementById('custom-track-note');
+            const title = String(titleEl ? titleEl.value : '').trim().slice(0, 40);
+            const url = String(urlEl ? urlEl.value : '').trim();
+            const prev = Array.isArray(window.appState.customTracks) ? window.appState.customTracks.slice() : [];
+
+            const fail = (msg) => {
+                if (note) {
+                    note.textContent = '⚠️ ' + msg;
+                    note.className = 'text-[10px] text-rose-300 leading-relaxed';
+                }
+                return false;
+            };
+
+            if (!title) return fail('곡 이름을 적어 주세요.');
+            if (!url) return fail('오디오 주소를 넣거나 파일을 골라 주세요.');
+            if (!/^(https?:\/\/|data:audio\/)/i.test(url)) return fail('http(s) 주소나 오디오 파일만 넣을 수 있어요.');
+            if (prev.length >= CUSTOM_TRACK_MAX) return fail('음악은 ' + CUSTOM_TRACK_MAX + '곡까지 넣을 수 있어요.');
+            if (customTrackChars(prev) + url.length > CUSTOM_TRACKS_DOC_BUDGET) {
+                return fail('파일 용량이 커서 더 넣을 수 없어요. 직접 오디오 URL을 입력해 주세요.');
+            }
+
+            const track = {
+                id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+                title: title,
+                url: url
+            };
+            const list = prev.concat([track]);
+            window.appState.customTracks = list;
+            if (titleEl) titleEl.value = '';
+            if (urlEl) urlEl.value = '';
+            const fileName = document.getElementById('custom-track-file-name');
+            if (fileName) fileName.textContent = '500KB 이하 파일만 (더 크면 주소로 넣어 주세요)';
+            if (note) { note.textContent = ''; note.className = 'text-[10px] text-slate-400 leading-relaxed'; }
+            renderCustomTracksList();
+            renderBgmSelectOptions();
+
+            const ok = await saveCustomTracks();
+            if (!ok) {
+                window.appState.customTracks = prev;
+                renderCustomTracksList();
+                renderBgmSelectOptions();
+                return false;
+            }
+            if (typeof showToast === 'function') {
+                showToast('🎵 「' + title + '」을(를) 넣었어요. 목록에서 누르면 학생 화면에도 같이 들려요.', 4200);
+            }
+            // 첫 곡이라면 바로 틀어 준다
+            if (list.length === 1) selectCustomTrack(track.id);
+            return true;
+        }
+        window.addCustomTrackFromInputs = addCustomTrackFromInputs;
+
+        function selectCustomTrack(id) {
+            if (!isTeacherViewer()) return;
+            const t = getCustomTrack(id);
+            if (!t) {
+                if (typeof showToast === 'function') showToast('그 곡을 찾지 못했어요.', 3000);
+                return;
+            }
+            window.appState.bgmSeq = (window.appState.bgmSeq || 0) + 1;
+            // 파일(data:)로 넣은 곡은customTracks에만 두어 방 문서가 1MB를 넘지 않게 한다
+            window.appState.bgmCustomUrl = (t.url.indexOf('data:') === 0) ? null : t.url;
+            bgmUserMuted = false;
+            try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
+            applyBgmTrack('custom:' + t.id, true);
+            renderCustomTracksList();
+            renderBgmSelectOptions();
+            if (typeof window.syncRoomStateToCloud === 'function') {
+                const patch = {
+                    bgm: 'custom:' + t.id,
+                    bgmSeq: window.appState.bgmSeq,
+                    bgmCustomUrl: window.appState.bgmCustomUrl   // 파일로 넣은 곡이면 null(목록에서 찾는다)
+                };
+                window.syncRoomStateToCloud(patch);
+            }
+            if (typeof showToast === 'function') {
+                showToast('🎧 「' + (t.title || '우리 반 음악') + '」을(를) 틀었어요. 학생 화면에도 같이 들려요.', 3200);
+            }
+        }
+        window.selectCustomTrack = selectCustomTrack;
+
+        async function removeCustomTrack(id) {
+            if (!isTeacherViewer()) return;
+            const t = getCustomTrack(id);
+            if (!t) return;
+            if (typeof window.confirm === 'function'
+                && !window.confirm('「' + (t.title || '우리 반 음악') + '」을(를) 목록에서 지울까요?')) return;
+            const prev = Array.isArray(window.appState.customTracks) ? window.appState.customTracks.slice() : [];
+            const wasPlaying = window.appState.bgm === 'custom:' + id;
+            window.appState.customTracks = prev.filter((x) => x.id !== id);
+            renderCustomTracksList();
+            renderBgmSelectOptions();
+            const ok = await saveCustomTracks();
+            if (!ok) {
+                window.appState.customTracks = prev;
+                renderCustomTracksList();
+                renderBgmSelectOptions();
+                return;
+            }
+            if (wasPlaying) changeTeacherBgm('xmas');
+            if (typeof showToast === 'function') showToast('🗑️ 곡을 목록에서 지웠어요.', 2600);
+        }
+        window.removeCustomTrack = removeCustomTrack;
+
+        // 500KB 이하 오디오 파일은 데이터 주소로 넣을 수 있다 (더 크면 직접 주소를 받는다)
+        function handleCustomTrackFile(e) {
+            const input = (e && e.target) ? e.target : document.getElementById('custom-track-file');
+            const file = input && input.files && input.files[0];
+            if (!file) return;
+            const note = document.getElementById('custom-track-note');
+            const nameEl = document.getElementById('custom-track-file-name');
+            const fail = (msg) => {
+                if (note) {
+                    note.textContent = '⚠️ ' + msg;
+                    note.className = 'text-[10px] text-rose-300 leading-relaxed';
+                }
+                if (input) input.value = '';
+                if (nameEl) nameEl.textContent = '500KB 이하 파일만 (더 크면 주소로 넣어 주세요)';
+            };
+            if (!/^audio\//i.test(file.type || '')) return fail('오디오 파일(mp3 · ogg · m4a)만 넣을 수 있어요.');
+            if (file.size > CUSTOM_TRACK_FILE_MAX_BYTES) return fail('파일이 500KB보다 커요. 직접 오디오 URL을 입력해 주세요.');
+            if (customTrackChars(window.appState.customTracks || []) + Math.ceil(file.size * 4 / 3) > CUSTOM_TRACKS_DOC_BUDGET) {
+                return fail('이미 넣은 파일이 많아 더 넣을 수 없어요. 직접 오디오 URL을 입력해 주세요.');
+            }
+            if (nameEl) nameEl.textContent = file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + 'KB)';
+            if (note) { note.textContent = '파일을 읽는 중...'; note.className = 'text-[10px] text-slate-400 leading-relaxed'; }
+            const reader = new FileReader();
+            reader.onload = () => {
+                const urlEl = document.getElementById('custom-track-url');
+                if (urlEl) urlEl.value = String(reader.result || '');
+                const titleEl = document.getElementById('custom-track-title');
+                if (titleEl && !titleEl.value.trim()) titleEl.value = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
+                if (note) {
+                    note.textContent = '파일을 넣었어요. 아래 「목록에 넣기」를 눌러 주세요. (파일로 넣으면 학생 폰이 방에 들어올 때 이 음악을 함께 받아서 좋지만 느릴 수 있어요. 주소 방식이 더 가벼워요)';
+                    note.className = 'text-[10px] text-emerald-300 leading-relaxed';
+                }
+            };
+            reader.onerror = () => fail('파일을 읽지 못했어요. 다른 파일로 시도해 주세요.');
+            reader.readAsDataURL(file);
+        }
+        window.handleCustomTrackFile = handleCustomTrackFile;
+
+        // =========================================================
+        // 7C. 수업 종료 (강사) — 접속 중인 학생이 모두 나가고 링크로도 못 들어온다
+        // =========================================================
+        async function endClass() {
+            if (!isTeacherViewer()) {
+                if (typeof showToast === 'function') showToast('수업 종료는 선생님만 할 수 있어요.', 3000);
+                return;
+            }
+            const roomId = window.appState.roomId;
+            if (!roomId || roomId === 'local') {
+                if (typeof showToast === 'function') showToast('수업 방에 들어간 뒤에 종료할 수 있어요.', 3600);
+                return;
+            }
+            if (window.__endingClass) return;
+            if (typeof window.confirm === 'function'
+                && !window.confirm('수업을 종료할까요?\n접속 중인 학생이 모두 퇴장하고 이후 링크로도 들어올 수 없어요.')) return;
+
+            window.__endingClass = true;
+            if (typeof showToast === 'function') showToast('🛑 수업을 종료하는 중...', 6000);
+            let ok = false;
+            try {
+                ok = (window.wishCloud && typeof window.wishCloud.updateRoomFields === 'function')
+                    ? await window.wishCloud.updateRoomFields(roomId, { ended: true, endedAt: Date.now() })
+                    : false;
+            } catch (e) { ok = false; }
+            window.__endingClass = false;
+            if (!ok) {
+                if (typeof showToast === 'function') showToast('수업을 종료하지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.', 6000);
+                return;
+            }
+            window.appState.ended = true;
+            handleRoomEnded({ title: window.appState.roomTitle, ended: true });
+        }
+        window.endClass = endClass;
+
+        // 방 문서에 ended: true가 오면 (강사도 학생도) 광장을 닫고 종료 안내로 넘어간다
+        function handleRoomEnded(cfg) {
+            if (window.__roomEndedShown) return;
+            window.__roomEndedShown = true;
+            window.appState.ended = true;
+            const isTeacher = isTeacherViewer();
+            const title = (cfg && cfg.title) ? cfg.title : (window.appState.roomTitle || window.appState.roomId || '');
+
+            if (typeof hideWishTooltip === 'function') hideWishTooltip();
+            if (typeof closeParticipantsModal === 'function') closeParticipantsModal();
+            if (typeof closeBannedWordsModal === 'function') closeBannedWordsModal();
+            if (typeof closeMusicModal === 'function') closeMusicModal();
+            if (typeof closeQrModal === 'function') closeQrModal();
+            if (typeof setChatVisible === 'function') setChatVisible(false);
+            if (typeof toggleComposerBar === 'function') toggleComposerBar(false);
+            if (typeof stopBgm === 'function') stopBgm();
+            if (typeof stopWorldLoop === 'function') stopWorldLoop();
+
+            if (isTeacher) {
+                // 강사가 실수로 눌렀을 때를 위해 '다시 열기'를 남긴다 (입장 기록은 그대로)
+                saveSessionState(true);
+            } else {
+                // 학생: 이 방의 입장 기록을 지운다 (새로고침해도 광장으로 돌아오지 않게)
+                lastSessionSaveAt = 0;
+                try { localStorage.removeItem(WISH_SESSION_KEY); } catch (e) {}
+                try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+                if (typeof window.removeMyPlayerFromCloud === 'function') window.removeMyPlayerFromCloud();
+            }
+            if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
+            showEndedScreen(title, isTeacher);
+        }
+        window.handleRoomEnded = handleRoomEnded;
+
+        function showEndedScreen(title, canReopen) {
+            ['step-room', 'step-login', 'step-character', 'step-world'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            const bg = document.getElementById('ended-bg-img');
+            if (bg) bg.src = THEME_IMAGE_FILES[window.appState.theme] || THEME_IMAGE_FILES.christmas;
+            const nameEl = document.getElementById('ended-room-name');
+            if (nameEl) nameEl.textContent = '🏫 ' + (title || '수업');
+            const reopen = document.getElementById('ended-reopen-btn');
+            if (reopen) reopen.classList.toggle('hidden', !canReopen);
+            const sec = document.getElementById('step-ended');
+            if (sec) sec.classList.remove('hidden');
+            if (typeof window.applyViewportSize === 'function') window.applyViewportSize();
+            document.title = (title ? title + ' · ' : '') + '수업이 종료되었습니다';
+        }
+        window.showEndedScreen = showEndedScreen;
+
+        function hideEndedScreen() {
+            const sec = document.getElementById('step-ended');
+            if (sec) sec.classList.add('hidden');
+        }
+        window.hideEndedScreen = hideEndedScreen;
+
+        function goHomeFromEndedScreen() {
+            const wasTeacher = window.appState.role === 'teacher';
+            hideEndedScreen();
+            window.__roomEndedShown = false;
+            window.appState.ended = false;
+            window.appState.roomId = null;
+            window.appState.roomTitle = '';
+            window.appState.isTeacherAuthed = false;
+            clearSessionState();
+            try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+            if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
+            showRoomGate();
+            if (!wasTeacher) {
+                setRoomGateStatus('수업이 끝났어요. 선생님이 새 QR을 보여 주면 그걸로 다시 들어와 주세요.', false);
+            }
+        }
+        window.goHomeFromEndedScreen = goHomeFromEndedScreen;
+
+        // 강사가 실수로 끝낸 수업을 다시 연다 → 학생이 다시 들어올 수 있다
+        async function reopenClassFromEndedScreen() {
+            if (!isTeacherViewer()) return;
+            const roomId = window.appState.roomId;
+            if (!roomId || roomId === 'local') return;
+            if (window.__reopeningClass) return;
+            window.__reopeningClass = true;
+            if (typeof showToast === 'function') showToast('수업을 다시 여는 중...', 5000);
+            let ok = false;
+            try {
+                ok = (window.wishCloud && typeof window.wishCloud.updateRoomFields === 'function')
+                    ? await window.wishCloud.updateRoomFields(roomId, { ended: false, endedAt: Date.now() })
+                    : false;
+            } catch (e) { ok = false; }
+            window.__reopeningClass = false;
+            if (!ok) {
+                if (typeof showToast === 'function') showToast('수업을 다시 열지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.', 5000);
+                return;
+            }
+
+            window.appState.ended = false;
+            window.__roomEndedShown = false;
+            hideEndedScreen();
+            window.appState.enteredAt = Date.now();
+
+            let opened = null;
+            try { opened = await window.wishCloud.openRoom(roomId); } catch (e) { opened = null; }
+            if (!opened || !opened.ok) {
+                showRoomGate();
+                setRoomGateStatus('수업은 다시 열렸지만 광장을 불러오지 못했어요. 새로고침해 주세요.', true);
+                return;
+            }
+            if (opened.data && typeof applyRoomConfig === 'function') applyRoomConfig(opened.data);
+            ['step-room', 'step-login', 'step-character'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) el.classList.add('hidden');
+            });
+            document.getElementById('step-world').classList.remove('hidden');
+            // 강사 패널을 다시 보이게 한다 (광장에 들어올 때와 같은 상태)
+            const tToggle = document.getElementById('teacher-toggle-btn');
+            const tPanel = document.getElementById('teacher-panel');
+            if (tToggle) tToggle.classList.remove('hidden');
+            if (tPanel) tPanel.classList.remove('hidden');
+            if (typeof updateTopAvatarButtonIcon === 'function') updateTopAvatarButtonIcon();
+            if (typeof updateParticipantCount === 'function') updateParticipantCount();
+            if (typeof applyChatAvailability === 'function') applyChatAvailability();
+            if (typeof init2DWorld === 'function') init2DWorld();
+            if (typeof startWorldLoop === 'function') startWorldLoop();
+            if (typeof startWorldBgmIfNeeded === 'function') startWorldBgmIfNeeded();
+            saveSessionState(true);
+            if (typeof window.syncMyPlayerToCloud === 'function' && !window.__soloMode) {
+                const payload = getMyPlayerCloudPayload();
+                if (payload) window.syncMyPlayerToCloud(payload);
+            }
+            if (typeof showToast === 'function') showToast('🔓 수업을 다시 열었어요. 학생들이 다시 들어올 수 있어요.', 4200);
+        }
+        window.reopenClassFromEndedScreen = reopenClassFromEndedScreen;
 
         // 소원/채팅 입력창: 화살표를 누를 때마다 "보이기 ↔ 숨기기"를 왔다갔다 한다.
         // 한 번 열면 보낸 뒤에도 저절로 닫히지 않고, 사용자가 화살표를 다시 누를 때만 닫힌다.
