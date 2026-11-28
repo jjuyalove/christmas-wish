@@ -1870,7 +1870,9 @@
         //   · 하위 컬렉션을 먼저 지우고 방 문서를 마지막에 지운다
         //     (방 문서가 사라지면 하위 문서 삭제 규칙(isRoomTeacher)이 방 정보를 못 읽어 막힌다)
         // -------------------------------------------------------------
-        const ROOM_SUBCOLLECTION_NAMES = ['tree_wishes', 'wishes', 'chats', 'players'];
+        // 지우는 순서: 덜 중요한 기록부터. 중간에 권한·연결 문제로 실패하면
+        //   가장 중요한 나무 소원 카드(tree_wishes)는 그대로 남아 있게 된다.
+        const ROOM_SUBCOLLECTION_NAMES = ['players', 'chats', 'wishes', 'tree_wishes'];
 
         async function deleteRoom(roomId) {
             if (writesDisabled()) return { ok: false, reason: 'solo', deleted: {}, remaining: {} };
@@ -2761,7 +2763,10 @@
             if (del.reason === 'offline') return '서버에 연결하지 못했어요. 잠시 뒤 다시 시도해 주세요.';
             if (del.reason === 'solo') return '혼자 체험 모드에서는 수업을 삭제할 수 없어요.';
             if (del.reason === 'room') return '수업 방을 지우지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.';
-            return '수업 기록 중 일부를 지우지 못했어요. 잠시 뒤 다시 시도해 주세요.';
+            if (del.error && String(del.error).indexOf('permission-denied') >= 0) {
+                return '수업 기록을 지울 권한이 없어 멈췄어요. 수업은 그대로 남아 있어요.';
+            }
+            return '수업 기록 중 일부를 지우지 못해 멈췄어요. 잠시 뒤 다시 시도해 주세요.';
         }
 
         // 삭제가 끝난 뒤 이 기기의 기억(최근 수업·입장 기록)을 정리하고 홈으로 보낸다
@@ -6668,7 +6673,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-28-6';
+        const APP_BUILD = '2026-11-28-7';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
