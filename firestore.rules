@@ -179,6 +179,22 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------
+    // 디강쭈야 비서실 (dgjjuya-office) 컬렉션 — 같은 프로젝트(christmas-wish-6bd1a) 공용
+    // -------------------------------------------------------------
+    match /digang_office_messages/{docId} {
+      allow read, write: if signedIn();
+    }
+    match /digang_office_tasks/{docId} {
+      allow read, write: if signedIn();
+    }
+    match /digang_office_memos/{docId} {
+      allow read, write: if signedIn();
+    }
+    match /digang_office_secretaries/{docId} {
+      allow read, write: if signedIn();
+    }
+
+    // -------------------------------------------------------------
     // 그 밖의 모든 경로는 막는다(기본 거부).
     // 예전 단일 방(artifacts/{appId}/public/data/roomConfig/main 등)은 새 버전에서 쓰지 않는다.
     // -------------------------------------------------------------
