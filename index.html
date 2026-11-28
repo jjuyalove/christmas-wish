@@ -979,7 +979,12 @@
             return next;
         }
 
-        Object.keys(THEME_IMAGE_FILES).forEach((key) => ensureThemeImage(key));
+        // 지금 테마 배경을 먼저 받고, 나머지 테마는 뒤이어 조용히 미리 받아 둔다
+        // (휴대폰에서 처음부터 3장(약 9MB)을 한꿼에 받느라 화면이 늦게 뜨는 것을 막음)
+        ensureThemeImage(window.appState.theme || 'christmas');
+        setTimeout(() => {
+            Object.keys(THEME_IMAGE_FILES).forEach((key) => ensureThemeImage(key));
+        }, 2500);
 
         // 테마를 화면 전체(입장 썸네일 · 2.5D 무대 · 3D 무대)에 반영한다.
         // 강사 설정 변경과 Firestore 실시간 수신이 모두 이 함수를 거친다.
