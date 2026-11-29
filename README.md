@@ -4,7 +4,7 @@
 선생님이 수업 방을 열고, 학생은 QR 코드로 들어와 나무에 소원 카드를 달고 하늘로 풍등을 띄웁니다.
 
 - **라이브 주소**: <https://jjuyalove.github.io/christmas-wish/>
-- **화면 버전**: `2026-11-29-18`
+- **화면 버전**: `2026-11-29-19`
 - **PDF 사용 설명서**: `downloads/christmas-wish-사용설명서.pdf` (작업 폴더 · `docs/build_manual_pdf.py`로 생성)
 - **그림**: `docs/images/` (이 문서와 PDF가 함께 쓰는 라이브 화면 캡처)
 

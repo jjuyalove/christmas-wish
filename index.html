@@ -3560,6 +3560,13 @@
                 setDeviceMode('teacher');
                 try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
                 clearSessionState();
+                // 주소도 선생님 모드로 바꿔 둔다 → 새로고침해도 학생 화면으로 돌려가지 않는다
+                try {
+                    const u = new URL(window.location.href);
+                    u.searchParams.set('mode', 'teacher');
+                    u.searchParams.set('room', roomId);
+                    history.replaceState(null, '', u.toString());
+                } catch (e) {}
                 await enterRoomAsTeacher(roomId, { title: res.data && res.data.title, data: res.data, passwordVerified: true });
                 if (res.claimWarning && typeof showToast === 'function') showToast('⚠️ ' + res.claimWarning, 6000);
             } catch (e) {
@@ -8259,7 +8266,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-18';
+        const APP_BUILD = '2026-11-29-19';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
