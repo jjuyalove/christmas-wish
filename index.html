@@ -6107,8 +6107,8 @@
             const cardScale = wishCount <= 12 ? 1
                 : wishCount <= 24 ? 0.88
                 : wishCount <= 40 ? 0.78
-                : wishCount <= 60 ? 0.68
-                : 0.60;
+                : wishCount <= 60 ? 0.62
+                : 0.55;
             const cardW = Math.max(9, Math.round((W < 900 ? 15 : 19) * cardScale * 10) / 10);
             const cardH = Math.max(12, Math.round((W < 900 ? 21 : 26) * cardScale * 10) / 10);
             // 카드 아래에는 작성자 이름표만 달린다(캐릭터 없음) — 그 폭·높이까지 카드 한 장의 자리로 잡아
@@ -8052,7 +8052,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-15';
+        const APP_BUILD = '2026-11-29-16';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
