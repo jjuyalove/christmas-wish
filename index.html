@@ -5277,7 +5277,9 @@
             const tagHangR = Math.max(0, pads.bottom) * invH * (zone.shape === 'polygon' ? 0.55 : 1);
 
             const bounds = treeZoneBounds(zone);
-            const spanTop = bounds.top + padTopR;
+            // 화면 위쪽 안전선보다 위로는 카드를 달지 않는다 (상단 바에 가려지는 카드 방지)
+            const safeTopR = Math.max(0, Number(pads.safeTopNorm) || 0);
+            const spanTop = Math.max(bounds.top + padTopR, safeTopR);
             const spanBottom = Math.max(spanTop + 0.004, bounds.bottom - tagHangR);
             const centerX = (typeof zone.cx === 'number') ? zone.cx : ((bounds.left + bounds.right) / 2);
             // 세로 휴대폰 화면 밖으로 밀리지 않게 가운데 이 폭까지만 쓰는 구역(크리스마스 원뿔)
@@ -6114,15 +6116,19 @@
             const tagFp = Math.max(6, Math.round((W < 900 ? 8 : 9) * Math.max(0.78, cardScale)));
             const tagW = measureWishTagWidth(tagFp);
             const tagH = Math.ceil(tagFp * 1.75);
+            // 화면 맨 위 띠(선생님 설정 바·참여자 배지 등)에 카드가 가려지지 않게 그 아래부터 단다
+            const topSafePx = W < 900 ? 86 : 104;
             const cardPads = {
                 side: Math.max(cardW * 0.5, tagW * 0.5) + 5,
                 top: cardH * 0.5 + 9,          // 카드 위 고리 실까지
                 bottom: cardH * 0.5 + tagH + 5, // 카드 아래 이름표까지
+                // 화면 위쪽 안전선을 배경 그림 좌표로 바꿔 둔다 (라푼젤처럼 나무가 화면 위로 잘려 있어도 상단 바에 가리지 않게)
+                safeTopNorm: (topSafePx - (bgRect.dy || 0)) / Math.max(1, bgRect.dh || 1),
                 tagW, tagH
             };
 
             // 화면 크기·소원 개수가 그대로면 앞서 계산한 자리를 그대로 쓴다 (매 프레임 다시 계산하지 않게)
-            const layoutKey = [theme, wishes.length, Math.round(bgRect.dw), Math.round(bgRect.dh), cardW, tagW].join('|');
+            const layoutKey = [theme, wishes.length, Math.round(bgRect.dw), Math.round(bgRect.dh), cardW, tagW, Math.round(bgRect.dy || 0), Math.round(cardPads.safeTopNorm * 1000)].join('|');
             if (treeCardLayoutCache.key !== layoutKey) {
                 // 소원을 달 구역 차례표(넓이·화면에 보이는 비율)와 구역별 카드 수
                 //  · 화면에 보이는 폭은 '나무가 가운데 온 처음 위치' 기준으로 잡는다
@@ -8046,7 +8052,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-13';
+        const APP_BUILD = '2026-11-29-14';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
