@@ -6603,7 +6603,13 @@
             window.__endingClass = false;
 
             window.appState.ended = true;
-            handleRoomEnded({ title: window.appState.roomTitle, ended: true });
+            handleRoomEnded({
+                title: window.appState.roomTitle,
+                ended: true,
+                participantSummary: playersWiped
+                    ? `🧹 참여자 목록도 비웠어요${playersCleared > 0 ? ` (${playersCleared}명 정리)` : ''}.`
+                    : `⚠️ 참여자 목록 정리는 마치지 못했어요${playersLeft > 0 ? ` (남은 ${playersLeft}명)` : ''}. 잠시 뒤 「🗑️ 수업 삭제」로 정리할 수 있어요.`
+            });
             if (typeof showToast === 'function') {
                 showToast(playersWiped
                     ? `🛑 수업을 종료했어요. 참여자 목록도 비웠어요${playersCleared > 0 ? ` (${playersCleared}명 정리)` : ''}.`
@@ -6641,7 +6647,18 @@
                 if (typeof window.removeMyPlayerFromCloud === 'function') window.removeMyPlayerFromCloud();
             }
             if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
-            showEndedScreen(title, isTeacher);
+            // 강사 화면에는 '참여자 목록을 비웠어요' 같은 결과를 종료 화면 안에 함께 보여 준다
+            // (안내 토스트는 종료 화면 뒤로 가려져 보이지 않는다)
+            const summary = (cfg && cfg.participantSummary) ? String(cfg.participantSummary) : '';
+            if (isTeacher && summary) {
+                showEndedScreen(title, isTeacher, {
+                    message: '참여해 주셔서 감사합니다.<br>오늘 함께 걸어 준 시간, 오래 기억할게요.<br>'
+                        + '<span class="inline-block mt-2 px-2.5 py-1 rounded-xl bg-slate-800/90 border border-amber-300/50 text-[11px] font-bold text-amber-100">'
+                        + summary.replace(/[<>&]/g, '') + '</span>'
+                });
+            } else {
+                showEndedScreen(title, isTeacher);
+            }
         }
         window.handleRoomEnded = handleRoomEnded;
 
@@ -6819,7 +6836,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-3';
+        const APP_BUILD = '2026-11-29-4';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
