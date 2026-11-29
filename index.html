@@ -480,7 +480,12 @@
                     🎄
                 </div>
                 <h1 id="login-title" class="text-3xl sm:text-4xl font-jua text-amber-300 tracking-wide">크리스마스 소원 나무</h1>
-                <div id="login-room-badge" class="hidden inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-300/50 text-xs sm:text-sm font-extrabold text-sky-200 max-w-full">
+                <!-- 방 이름 배지: 학생에게는 그냥 수업 이름이지만, 선생님은 이 배지를 누르면
+                     강사 비밀번호를 넣고 선생님 화면으로 들어올 수 있다 (겉모습은 그대로) -->
+                <div id="login-room-badge" role="button" tabindex="0" aria-label="선생님으로 들어가기"
+                    onclick="openStudentTeacherAuth()"
+                    onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openStudentTeacherAuth()}"
+                    class="hidden cursor-pointer select-none active:scale-95 transition-all inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-500/20 border border-sky-300/50 text-xs sm:text-sm font-extrabold text-sky-200 max-w-full">
                     <span>🏫</span><span id="login-room-name" class="truncate">수업</span>
                 </div>
                 <p id="login-subtitle" class="text-base sm:text-lg text-slate-100 leading-relaxed">
@@ -915,6 +920,46 @@
                     즐겨찾기(북마크)에 넣어 두면 학생 링크를 열어 보다 꼬여도<br>이 링크로는 늘 선생님 화면으로 열립니다. 강사 비밀번호는 그대로 필요해요.
                 </p>
             </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- 선생님 전용: 학생 입장 화면의 방 이름 배지를 눌렀을 때 — 강사 비밀번호 확인 -->
+    <!-- ========================================================= -->
+    <div id="student-teacher-modal" onclick="if (event.target === this) closeStudentTeacherAuth()"
+        class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-sm">
+        <div class="w-full max-w-sm glass-panel rounded-3xl p-5 text-center space-y-3 border-2 border-sky-400/60 shadow-2xl">
+            <div class="flex items-center justify-between">
+                <h3 class="font-jua text-xl text-sky-200">👩‍🏫 선생님으로 들어가기</h3>
+                <button type="button" onclick="closeStudentTeacherAuth()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm hover:bg-slate-700">✕</button>
+            </div>
+            <p class="text-xs sm:text-sm text-slate-100 leading-relaxed">
+                「<span id="student-teacher-room" class="text-amber-200 font-extrabold">수업</span>」 수업이에요.<br>
+                강사 비밀번호를 넣으면 선생님 화면으로 들어갑니다.
+            </p>
+            <div class="relative">
+                <input type="password" id="student-teacher-pw" maxlength="40" placeholder="강사 비밀번호" autocomplete="current-password"
+                    onkeydown="if(event.key==='Enter') submitStudentTeacherAuth()"
+                    class="w-full pl-3 pr-12 py-3 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-sky-400 text-base font-bold">
+                <button type="button" onclick="togglePasswordView('student-teacher-pw', this)" aria-label="비밀번호 보기" title="비밀번호 보기"
+                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 flex items-center justify-center active:scale-95 transition-all">
+                    <svg data-eye="open" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5c-5.5 0-9.6 4.2-11 7 1.4 2.8 5.5 7 11 7s9.6-4.2 11-7c-1.4-2.8-5.5-7-11-7zm0 12a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg>
+                    <svg data-eye="off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4.3L3.3 3l17.7 17.7L19.7 22l-3.1-3.1A11 11 0 0112 19c-5.5 0-9.6-4.2-11-7a13 13 0 013.1-3.9L2 4.3zM12 5c5.5 0 9.6 4.2 11 7a13.6 13.6 0 01-4.2 4.8l-2.6-2.6A5 5 0 009.8 7.8L7.9 5.9C9.2 5.3 10.6 5 12 5z"/></svg>
+                </button>
+            </div>
+            <p id="student-teacher-status" class="hidden text-xs text-center font-bold text-rose-300 leading-relaxed"></p>
+            <div class="grid grid-cols-2 gap-2 pt-0.5">
+                <button type="button" onclick="submitStudentTeacherAuth()"
+                    class="py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow active:scale-95 transition-all">
+                    👩‍🏫 선생님으로 들어가기
+                </button>
+                <button type="button" onclick="closeStudentTeacherAuth()" class="py-2.5 rounded-xl bg-slate-700 text-white font-bold text-sm">
+                    닫기
+                </button>
+            </div>
+            <p class="text-[10px] text-slate-400 leading-relaxed">
+                학생은 비밀번호가 필요 없어요. 이 창을 닫고 이름을 적으면 그대로 들어갑니다.
+            </p>
         </div>
     </div>
 
@@ -3442,6 +3487,88 @@
             setRoomGateStatus('👩‍🏫 선생님 전용 링크로 열었어요. 강사 비밀번호를 넣고 들어가 주세요.', false);
         }
         window.openTeacherMode = openTeacherMode;
+
+        // =========================================================
+        // 학생 입장 화면의 방 이름 배지 → 강사 비밀번호 확인 → 선생님으로 전환
+        //   · 학생에게는 그냥 수업 이름 배지로 보이고(디자인 그대로), 선생님만 눌러 쓴다
+        //   · 비밀번호가 맞으면 학생 세션을 지우고 그 수업의 선생님 화면으로 들어간다
+        //   · 틀리면 오류만 보여 주고 학생 화면을 그대로 둔다
+        // =========================================================
+        let studentTeacherBusy = false;
+
+        function openStudentTeacherAuth() {
+            // 이미 선생님 화면(선생님 이름 입력)이면 아무것도 하지 않는다
+            if (window.appState.role !== 'student') return;
+            const roomId = window.appState.roomId;
+            if (!roomId || roomId === 'local') return;
+            const roomEl = document.getElementById('student-teacher-room');
+            if (roomEl) roomEl.textContent = window.appState.roomTitle || roomId;
+            const pwEl = document.getElementById('student-teacher-pw');
+            if (pwEl) { pwEl.value = ''; pwEl.type = 'password'; }
+            const st = document.getElementById('student-teacher-status');
+            if (st) { st.textContent = ''; st.classList.add('hidden'); }
+            const modal = document.getElementById('student-teacher-modal');
+            if (modal) modal.classList.remove('hidden');
+            if (pwEl) setTimeout(() => pwEl.focus(), 80);
+        }
+        window.openStudentTeacherAuth = openStudentTeacherAuth;
+
+        function closeStudentTeacherAuth() {
+            const modal = document.getElementById('student-teacher-modal');
+            if (modal) modal.classList.add('hidden');
+            const pwEl = document.getElementById('student-teacher-pw');
+            if (pwEl) { pwEl.value = ''; pwEl.type = 'password'; }
+        }
+        window.closeStudentTeacherAuth = closeStudentTeacherAuth;
+
+        function setStudentTeacherStatus(message, tone) {
+            const st = document.getElementById('student-teacher-status');
+            if (!st) return;
+            st.classList.remove('text-rose-300', 'text-amber-200');
+            if (message) {
+                st.textContent = message;
+                st.classList.add(tone === 'info' ? 'text-amber-200' : 'text-rose-300');
+                st.classList.remove('hidden');
+            } else {
+                st.textContent = '';
+                st.classList.add('hidden');
+            }
+        }
+
+        async function submitStudentTeacherAuth() {
+            if (studentTeacherBusy) return;
+            const roomId = window.appState.roomId;
+            const pwEl = document.getElementById('student-teacher-pw');
+            const pw = pwEl ? pwEl.value : '';
+            if (!roomId || roomId === 'local') return setStudentTeacherStatus('수업 방을 찾지 못했어요. QR을 다시 찍어 주세요.');
+            if (!pw) return setStudentTeacherStatus('강사 비밀번호를 적어 주세요.');
+            if (!window.wishCloud) return setStudentTeacherStatus('서버 연결 모듈을 불러오지 못했어요. 새로고침해 주세요.');
+
+            studentTeacherBusy = true;
+            setStudentTeacherStatus('강사 비밀번호를 확인하는 중...', 'info');
+            try {
+                const res = await window.wishCloud.verifyAndJoinRoom(roomId, pw);
+                if (pwEl) pwEl.value = '';
+                if (!res || !res.ok) {
+                    // 틀린 비밀번호: 안내만 보여 주고 학생 화면 그대로
+                    setStudentTeacherStatus((res && res.message) || '강사 비밀번호가 맞지 않아요.');
+                    return;
+                }
+                closeStudentTeacherAuth();
+                // 학생으로 있던 기억·캐릭터를 정리하고 선생님으로 전환한다
+                if (typeof window.removeMyPlayerFromCloud === 'function') window.removeMyPlayerFromCloud();
+                setDeviceMode('teacher');
+                try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
+                clearSessionState();
+                await enterRoomAsTeacher(roomId, { title: res.data && res.data.title, data: res.data, passwordVerified: true });
+                if (res.claimWarning && typeof showToast === 'function') showToast('⚠️ ' + res.claimWarning, 6000);
+            } catch (e) {
+                setStudentTeacherStatus('비밀번호를 확인하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.');
+            } finally {
+                studentTeacherBusy = false;
+            }
+        }
+        window.submitStudentTeacherAuth = submitStudentTeacherAuth;
 
         // 서버에 못 붙었을 때: 화면·캐릭터만 확인하는 연습 모드
         function startLocalSolo() {
@@ -8132,7 +8259,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-17';
+        const APP_BUILD = '2026-11-29-18';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
