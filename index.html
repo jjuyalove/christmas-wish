@@ -1008,10 +1008,7 @@
             <div class="text-5xl animate-float">🎄</div>
             <div id="ended-room-name" class="text-xs font-extrabold text-sky-200 break-words">🏫 수업</div>
             <h2 id="ended-title" class="font-jua text-2xl sm:text-3xl text-amber-300 leading-snug">수업이 종료되었습니다</h2>
-            <p id="ended-message" class="text-sm text-slate-100 leading-relaxed">
-                참여해 주셔서 감사합니다.<br>
-                오늘 함께 걸어 준 시간, 오래 기억할게요.
-            </p>
+            <p id="ended-message" class="hidden text-sm text-slate-100 leading-relaxed"></p>
             <!-- 학생에게는 이 버튼 묶음 자체를 보여 주지 않는다(선생님 홈으로 가는 길이 없어야 함) -->
             <div id="ended-actions" class="grid grid-cols-1 gap-2 pt-1">
                 <button type="button" id="ended-reopen-btn" onclick="reopenClassFromEndedScreen()"
@@ -7732,8 +7729,7 @@
             const summary = (cfg && cfg.participantSummary) ? String(cfg.participantSummary) : '';
             if (isTeacher && summary) {
                 showEndedScreen(title, isTeacher, {
-                    message: '참여해 주셔서 감사합니다.<br>오늘 함께 걸어 준 시간, 오래 기억할게요.<br>'
-                        + '<span class="inline-block mt-2 px-2.5 py-1 rounded-xl bg-slate-800/90 border border-amber-300/50 text-[11px] font-bold text-amber-100">'
+                    message: '<span class="inline-block px-2.5 py-1 rounded-xl bg-slate-800/90 border border-amber-300/50 text-[11px] font-bold text-amber-100">'
                         + summary.replace(/[<>&]/g, '') + '</span>'
                 });
             } else {
@@ -7763,7 +7759,8 @@
             if (headingEl) headingEl.textContent = o.heading || '수업이 종료되었습니다';
             const msgEl = document.getElementById('ended-message');
             if (msgEl) {
-                msgEl.innerHTML = o.message || '참여해 주셔서 감사합니다.<br>오늘 함께 걸어 준 시간, 오래 기억할게요.';
+                msgEl.innerHTML = o.message || '';
+                msgEl.classList.toggle('hidden', !o.message);
             }
             const actions = document.getElementById('ended-actions');
             if (actions) actions.classList.toggle('hidden', isStudent);
@@ -7916,7 +7913,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-9';
+        const APP_BUILD = '2026-11-29-10';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
