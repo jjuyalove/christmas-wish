@@ -1598,6 +1598,8 @@
             isOnline: () => !!(window.appState.isFirebaseReady && db && auth && auth.currentUser),
             updateRoomFields: updateRoomFields,
             deleteRoom: deleteRoom,
+            // 수업 종료 때 참여자 목록(players)만 비우는 열쇠 — 화면(바깥 스크립트)에서 부른다
+            clearPlayers: (roomId) => wipeRoomCollection(roomId, 'players', 4),
             deleteWish: deleteWishFromCloud
         };
 
@@ -6587,14 +6589,17 @@
             let playersWiped = false;
             let playersLeft = -1;
             try {
-                for (let pass = 0; pass < 2; pass++) {
-                    const w = await wipeRoomCollection(roomId, 'players', 4);
+                const clearPlayers = (window.wishCloud && typeof window.wishCloud.clearPlayers === 'function')
+                    ? window.wishCloud.clearPlayers
+                    : null;
+                for (let pass = 0; clearPlayers && pass < 2; pass++) {
+                    const w = await clearPlayers(roomId);
                     playersCleared += w.deleted;
                     playersLeft = w.remaining;
                     if (playersLeft <= 0) { playersWiped = true; break; }
                     await new Promise((resolve) => setTimeout(resolve, 700));
                 }
-            } catch (e) {}
+            } catch (e) { console.warn('[endClass] 참여자 정리 실패', e); }
             window.__endingClass = false;
 
             window.appState.ended = true;
@@ -6814,7 +6819,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-1';
+        const APP_BUILD = '2026-11-29-2';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
