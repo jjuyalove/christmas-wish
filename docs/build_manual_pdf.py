@@ -3,7 +3,7 @@
 """크리스마스 소원 나무 사용 설명서 PDF를 만든다 (reportlab + 나눔고딕).
 
 - 한글 폰트: docs/fonts/NanumGothic-Regular.ttf · NanumGothic-Bold.ttf (임베드)
-- 그림: docs/images/*.jpg (라이브 화면 캡처 · 화면 버전 2026-11-29-16)
+- 그림: docs/images/*.jpg (라이브 화면 캡처 · 화면 버전 2026-11-29-19)
 - 결과: downloads/christmas-wish-사용설명서.pdf
 
 README.md와 같은 내용·같은 그림 순서로 만든다. 화면을 고치면
@@ -27,8 +27,8 @@ from reportlab.platypus import (BaseDocTemplate, PageTemplate, Frame, Spacer,
                                 Image, Table, TableStyle, PageBreak, NextPageTemplate)
 from reportlab.platypus import Paragraph as _RLParagraph
 
-_EMOJI_RE = re.compile('[\U0001F000-\U0001FAFF\u2190-\u21FF\u2300-\u23FF\u2460-\u24FF'
-                       '\u25A0-\u25FF\u2600-\u2604\u2607-\u27BF\u2B00-\u2BFF\uFE0F\u200D]')
+_EMOJI_RE = re.compile('[\U0001F000-\U0001FAFF\u2600-\u2604\u2607-\u27BF'
+                       '\u2B00-\u2BFF\uFE0F\u200D]')
 
 
 def _clean(text):
@@ -36,7 +36,8 @@ def _clean(text):
         return text
     out = _EMOJI_RE.sub('', text)
     out = re.sub('[ \t]{2,}', ' ', out)
-    out = re.sub(r'\s+([,.·)」』])', r'\1', out)
+    out = re.sub(r'\s*·\s*', ' · ', out)      # 가운데점은 앞뒤를 띄운다
+    out = re.sub(r'\s+([,.)」』])', r'\1', out)
     return out
 
 
@@ -68,7 +69,7 @@ AMBER = colors.HexColor('#b7791f')
 SLATE = colors.HexColor('#3b4a63')
 LIGHT = colors.HexColor('#eef2f8')
 TEXT = colors.HexColor('#1f2937')
-PAGE_BUILD = '2026-11-29-16'
+PAGE_BUILD = '2026-11-29-19'
 
 PAGE_W, PAGE_H = A4
 LM = RM = 18 * mm
@@ -266,18 +267,33 @@ story.extend(bullets([
 ]))
 
 story.append(PageBreak())
-story.append(Paragraph('2.8 학생 초대 (QR)', S['h2']))
-story.extend(img('05-qr.jpg', 66, '그림 9. 학생 입장 QR - 스마트폰 카메라로 찍으면 바로 입장 화면으로'))
+story.append(Paragraph('2.8 학생 초대 (QR) · 선생님 전용 링크', S['h2']))
+story.extend(img('05-qr.jpg', w_mm=58, caption='그림 9. 학생 입장 QR - 아래쪽 선생님 전용 링크 상자에 선생님 주소와 복사 단추가 함께 있습니다'))
 story.extend(bullets([
-    '<b>학생 QR</b>을 누르면 QR 코드와 주소가 나옵니다.',
-    '학생은 스마트폰 카메라로 QR을 찍으면 입장 화면으로 바로 갑니다.',
+    '<b>학생 QR</b>을 누르면 QR 코드와 주소가 나옵니다. 학생은 스마트폰 카메라로 QR을 찍으면 입장 화면으로 바로 갑니다.',
     'QR 그림 서버가 막힌 학교 네트워크에서는 <b>주소 복사</b>로 주소를 복사해 학생에게 보냅니다.',
+    '같은 창 아래쪽 <b>선생님 전용 링크</b>에 선생님 전용 주소(<b>...?room=수업코드&amp;mode=teacher</b>)와 <b>선생님 전용 링크 복사</b> 단추가 따로 있습니다. 학생에게 주는 주소와 섞이지 않게 학생에게는 보내지 마세요.',
+    '선생님 전용 링크는 <b>즐겨찾기(북마크)</b>에 넣어 두면 좋습니다. 학생 링크를 열어 보다 화면이 꼬여도 이 링크로는 <b>항상 선생님 화면</b>으로 열립니다. (수업 코드가 함께 들어 있어도 강사 비밀번호는 그대로 필요합니다)',
+    '수업 방 고르기(홈) 화면에도 <b>선생님 전용 링크 복사</b>가 있어 <b>...?mode=teacher</b> 주소를 바로 저장할 수 있습니다.',
+    '한 번 강사로 들어온 기기는 <b>선생님 기기</b>로 기억되어, 기본 주소(파라미터 없이)로 열어도 학생 화면으로 끌려가지 않고 선생님 홈이 나옵니다.',
 ]))
-story.append(Paragraph('주소는 <b>https://jjuyalove.github.io/christmas-wish/?room=수업코드&amp;mode=student</b> 모양입니다.', S['note']))
+story.extend(img('14-teacher-link-home.jpg', w_mm=92, caption='그림 10. 선생님 홈(수업 방 열기) 맨 아래의 선생님 전용 링크 복사'))
+story.append(Paragraph('주소는 <b>https://jjuyalove.github.io/christmas-wish/?room=수업코드&amp;mode=student</b> 모양이고, '
+                       '선생님 전용 주소는 여기에 <b>mode=teacher</b>가 붙습니다.', S['note']))
 
 # ================= 2.9 =================
-story.append(Paragraph('2.9 수업 종료', S['h2']))
-story.extend(img('09-ended.jpg', 86, '그림 10. 수업 종료 화면 - 「수업이 종료되었습니다」 한 줄만 보여 줍니다'))
+story.append(PageBreak())
+story.append(Paragraph('2.9 방 이름 배지로 선생님 들어가기', S['h2']))
+story.extend(img('13-teacher-login.jpg', w_mm=88, caption='그림 11. 학생 입장 화면의 방 이름 배지를 누르면 나오는 강사 비밀번호 창'))
+story.extend(bullets([
+    '학생 폰으로 들어가다가 선생님 화면이 필요하면 <b>학생 입장 화면의 방 이름 배지</b>(예: 크리스마스 소원 나무)를 누릅니다. 배지 모양은 그대로라 학생들은 누를 일이 없습니다.',
+    '강사 비밀번호를 넣고 <b>선생님으로 들어가기</b>를 누르면 그 수업의 <b>선생님 화면으로 바로</b> 들어갑니다. 틀리면 안내만 나오고 학생 화면이 그대로 유지됩니다.',
+    '학생은 비밀번호가 필요 없습니다. 창을 닫고 이름을 적으면 그대로 학생으로 들어갑니다.',
+]))
+
+# ================= 2.10 =================
+story.append(Paragraph('2.10 수업 종료', S['h2']))
+story.extend(img('09-ended.jpg', 86, '그림 12. 수업 종료 화면 - 「수업이 종료되었습니다」 한 줄만 보여 줍니다'))
 story.extend(bullets([
     '<b>수업 종료</b>를 누르면 학생 화면이 종료 안내로 바뀌고, 이후에는 링크로도 들어올 수 없습니다.',
     '종료 화면에는 <b>「수업이 종료되었습니다」</b>만 크게 보여 줍니다. 선생님에게는 참여자 정리 결과와 함께 <b>수업 다시 열기 · 수업 삭제 · 홈으로</b> 버튼이 보입니다.',
@@ -288,7 +304,7 @@ story.extend(bullets([
 story.append(PageBreak())
 story.append(Paragraph('3. 학생 사용법', S['h1']))
 story.append(Paragraph('3.1 들어가기', S['h2']))
-story.extend(img('07-student-entry.jpg', 76, '그림 11. 학생 입장 화면 - 이름을 적고 캐릭터를 만듭니다'))
+story.extend(img('07-student-entry.jpg', 76, '그림 13. 학생 입장 화면 - 이름을 적고 캐릭터를 만듭니다 (방 이름 배지를 누르면 선생님으로 들어가기)'))
 story.extend(bullets([
     '선생님이 보여 준 <b>QR 코드</b>를 찍습니다(또는 받은 주소를 엽니다).',
     '<b>내 이름(닉네임)</b>을 적고 <b>다음: 캐릭터 만들기</b>를 누릅니다.',
@@ -296,7 +312,7 @@ story.extend(bullets([
 ]))
 
 story.append(Paragraph('3.2 광장에서', S['h2']))
-story.extend(img('08-world-student.jpg', 74, '그림 12. 학생 화면 - 친구 소원 카드와 풍등이 실시간으로 나타납니다'))
+story.extend(img('08-world-student.jpg', 74, '그림 14. 학생 화면 - 친구 소원 카드와 풍등이 실시간으로 나타납니다'))
 story.extend(bullets([
     '<b>소원 / 채팅</b>을 눌러 소원을 적고 보냅니다.',
     '카드를 톡 누르면 누가 쓴 소원인지 <b>이름과 소원 내용</b>이 말풍선으로 보입니다.',
@@ -323,6 +339,7 @@ story.append(table([
     ('휴대폰에서 화면이 잘려요', '세로·가로 모두 지원합니다. 오른쪽 아래 전체화면 버튼을 눌러 보세요.'),
     ('수업 코드를 잊어버렸어요', '학생은 QR만 있으면 됩니다. 선생님은 새 수업 코드로 수업을 새로 만들어 주세요.'),
     ('음악이 안 들려요', '학생 화면은 첫 터치 뒤에 소리가 납니다(휴대폰 브라우저 규칙). 화면을 한 번 누른 뒤 다시 들어 보세요.'),
+    ('선생님 화면으로 돌아가려면?', '주소 뒤에 mode=teacher가 붙은 선생님 전용 링크로 열거나, 학생 입장 화면의 방 이름 배지를 눌러 강사 비밀번호를 넣습니다. 강사로 들어온 기기는 기본 주소로 열어도 선생님 홈이 나옵니다.'),
 ], NAVY, colors.HexColor('#d5dced'), (0.34, 0.66)))
 
 story.append(Spacer(1, 6 * mm))
@@ -340,6 +357,9 @@ story.append(PageBreak())
 story.append(Paragraph('7. 화면 버전 기록', S['h1']))
 story.append(table([
     ('버전', '바뀐 것'),
+    ('2026-11-29-19', '배지로 강사 입장할 때 주소도 mode=teacher로 바꿔 새로고침해도 선생님 화면 유지'),
+    ('2026-11-29-18', '학생 입장 화면의 방 이름 배지를 눌러 강사 비밀번호를 넣으면 선생님으로 바로 들어가기(틀리면 학생 화면 유지)'),
+    ('2026-11-29-17', '선생님 전용 링크(?mode=teacher) 추가 · QR 창과 홈 화면에 선생님 전용 링크 복사 단추'),
     ('2026-11-29-16', '소원이 30~60개일 때 카드를 조금 더 작게 (상단 바 아래에서도 겹치지 않게)'),
     ('2026-11-29-15', '카드 자리 겹침 완화를 120회까지 (소원이 많고 나무가 좁은 테마에서도)'),
     ('2026-11-29-14', '소원 카드가 화면 맨 위 설정 바에 가려지지 않게 상단 안전선 아래부터 달기'),
