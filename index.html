@@ -389,11 +389,25 @@
                 </div>
 
                 <label class="block text-xs font-bold text-slate-300 ml-1 pt-1">강사 비밀번호 (6자 이상)</label>
-                <input type="password" id="room-pw-input" maxlength="40" placeholder="다른 기기에서도 이 비밀번호로 들어와요" autocomplete="new-password"
-                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
-                <input type="password" id="room-pw2-input" maxlength="40" placeholder="비밀번호 한 번 더" autocomplete="new-password"
-                    onkeydown="if(event.key==='Enter') handleCreateRoom()"
-                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                <div class="relative">
+                    <input type="password" id="room-pw-input" maxlength="40" placeholder="다른 기기에서도 이 비밀번호로 들어와요" autocomplete="new-password"
+                        class="w-full pl-3 pr-12 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                    <button type="button" onclick="togglePasswordView('room-pw-input', this)" aria-label="비밀번호 보기" title="비밀번호 보기"
+                        class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 flex items-center justify-center active:scale-95 transition-all">
+                        <svg data-eye="open" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5c-5.5 0-9.6 4.2-11 7 1.4 2.8 5.5 7 11 7s9.6-4.2 11-7c-1.4-2.8-5.5-7-11-7zm0 12a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg>
+                        <svg data-eye="off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4.3L3.3 3l17.7 17.7L19.7 22l-3.1-3.1A11 11 0 0112 19c-5.5 0-9.6-4.2-11-7a13 13 0 013.1-3.9L2 4.3zM12 5c5.5 0 9.6 4.2 11 7a13.6 13.6 0 01-4.2 4.8l-2.6-2.6A5 5 0 009.8 7.8L7.9 5.9C9.2 5.3 10.6 5 12 5z"/></svg>
+                    </button>
+                </div>
+                <div class="relative">
+                    <input type="password" id="room-pw2-input" maxlength="40" placeholder="비밀번호 한 번 더" autocomplete="new-password"
+                        onkeydown="if(event.key==='Enter') handleCreateRoom()"
+                        class="w-full pl-3 pr-12 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                    <button type="button" onclick="togglePasswordView('room-pw2-input', this)" aria-label="비밀번호 보기" title="비밀번호 보기"
+                        class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 flex items-center justify-center active:scale-95 transition-all">
+                        <svg data-eye="open" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5c-5.5 0-9.6 4.2-11 7 1.4 2.8 5.5 7 11 7s9.6-4.2 11-7c-1.4-2.8-5.5-7-11-7zm0 12a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg>
+                        <svg data-eye="off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4.3L3.3 3l17.7 17.7L19.7 22l-3.1-3.1A11 11 0 0112 19c-5.5 0-9.6-4.2-11-7a13 13 0 013.1-3.9L2 4.3zM12 5c5.5 0 9.6 4.2 11 7a13.6 13.6 0 01-4.2 4.8l-2.6-2.6A5 5 0 009.8 7.8L7.9 5.9C9.2 5.3 10.6 5 12 5z"/></svg>
+                    </button>
+                </div>
 
                 <button type="button" onclick="handleCreateRoom()"
                     class="w-full mt-1.5 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-base shadow-xl active:scale-95 transition-all">
@@ -411,9 +425,16 @@
                 <input type="text" id="room-join-code" maxlength="24" placeholder="예: 1205-a" autocapitalize="off" autocomplete="off"
                     class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
                 <label class="block text-xs font-bold text-slate-300 ml-1 pt-1">강사 비밀번호</label>
-                <input type="password" id="room-join-pw" maxlength="40" placeholder="수업을 만들 때 정한 비밀번호" autocomplete="current-password"
-                    onkeydown="if(event.key==='Enter') handleTeacherJoin()"
-                    class="w-full px-3 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                <div class="relative">
+                    <input type="password" id="room-join-pw" maxlength="40" placeholder="수업을 만들 때 정한 비밀번호" autocomplete="current-password"
+                        onkeydown="if(event.key==='Enter') handleTeacherJoin()"
+                        class="w-full pl-3 pr-12 py-2.5 rounded-xl bg-slate-950/95 border-2 border-slate-600 text-white placeholder-slate-500 focus:outline-none focus:border-amber-400 text-base font-bold">
+                    <button type="button" onclick="togglePasswordView('room-join-pw', this)" aria-label="비밀번호 보기" title="비밀번호 보기"
+                        class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg text-slate-300 hover:text-amber-300 hover:bg-slate-800 flex items-center justify-center active:scale-95 transition-all">
+                        <svg data-eye="open" class="w-5 h-5" viewBox="0 0 24 24" fill="currentColor"><path d="M12 5c-5.5 0-9.6 4.2-11 7 1.4 2.8 5.5 7 11 7s9.6-4.2 11-7c-1.4-2.8-5.5-7-11-7zm0 12a5 5 0 110-10 5 5 0 010 10zm0-8a3 3 0 100 6 3 3 0 000-6z"/></svg>
+                        <svg data-eye="off" class="w-5 h-5 hidden" viewBox="0 0 24 24" fill="currentColor"><path d="M2 4.3L3.3 3l17.7 17.7L19.7 22l-3.1-3.1A11 11 0 0112 19c-5.5 0-9.6-4.2-11-7a13 13 0 013.1-3.9L2 4.3zM12 5c5.5 0 9.6 4.2 11 7a13.6 13.6 0 01-4.2 4.8l-2.6-2.6A5 5 0 009.8 7.8L7.9 5.9C9.2 5.3 10.6 5 12 5z"/></svg>
+                    </button>
+                </div>
                 <button type="button" onclick="handleTeacherJoin()"
                     class="w-full mt-1.5 py-3 rounded-2xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-base shadow-xl active:scale-95 transition-all">
                     이 수업으로 들어가기
@@ -700,7 +721,7 @@
                     <option value="meadow">🌸 별밤 분홍나무</option>
                 </select>
 
-                <!-- 음악 목록 -->
+                <!-- 음악 목록 (맨 아래 '➕ 음악 추가하기'를 고르면 우리 반 음악을 넣는 창이 열린다) -->
                 <select id="bgm-select" onchange="changeTeacherBgm(this.value)" title="배경음악 목록"
                     class="bg-slate-900 text-sky-300 text-xs font-extrabold rounded-lg px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-amber-400">
                     <option value="xmas">🎵 크리스마스 음악</option>
@@ -726,11 +747,7 @@
                     🚫 금지어 <span id="banned-words-count" class="text-rose-200">0</span>
                 </button>
 
-                <!-- 우리 반만의 음악(직접 넣은 곡) 추가 · 학생 화면에도 같이 들린다 -->
-                <button type="button" id="music-add-btn" onclick="openMusicModal()" title="우리 반만의 음악을 넣고 학생들과 같이 들어요"
-                    class="bg-sky-800 hover:bg-sky-700 text-sky-50 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-sky-400/50 transition-all shadow whitespace-nowrap">
-                    🎵 음악 추가
-                </button>
+                <!-- 우리 반만의 음악은 이제 「배경음악 목록」 안의 '➕ 음악 추가하기'로 넣는다 (버튼을 줄여 툴바가 덜 정신없게) -->
 
                 <button type="button" onclick="clearTreeWishes()"
                     class="bg-amber-800 hover:bg-amber-700 text-amber-100 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-amber-400/40 transition-all shadow whitespace-nowrap">
@@ -2149,10 +2166,10 @@
                     // 배경 사진 속 실제 트리 윤곽을 따른다 (사진을 직접 재어 확인):
                     //   별 바로 아래(y 0.15)는 좀고 아랫단(y 0.56)으로 갈수록 넓어지는 원뿔
                     //   shape:'cone'이면 이 원뿔 안쪽에만 소원 카드를 단다 (예전 타원은 왼쪽 밤하늘에 카드가 달렸다)
-                    { cx: 0.585, cy: 0.355, rx: 0.15, ry: 0.205, shape: 'cone',
-                      topY: 0.150, bottomY: 0.565, topHalf: 0.050, bottomHalf: 0.185,
-                      // 세로 휴대폰에서도 카드가 화면 밖으로 나가지 않게 가운데 이 폭까지만 쓴다
-                      phoneSafeHalf: 0.128 }
+                    { cx: 0.585, cy: 0.365, rx: 0.15, ry: 0.205, shape: 'cone',
+                      topY: 0.150, bottomY: 0.618, topHalf: 0.026, bottomHalf: 0.196, curve: 0.66,
+                      // 세로 휴대폰에서도 카드가 화면 밖으로 밀리지 않게 가운데 이 폭까지만 쓴다
+                      phoneSafeHalf: 0.122 }
                 ]
             },
             rapunzel: {
@@ -2164,7 +2181,16 @@
                     [[0.600, 0.880], [0.720, 0.880], [0.720, 0.935], [0.890, 0.935], [0.890, 0.880], [0.955, 0.880], [0.960, 0.978], [0.630, 0.978]]
                 ],
                 treeZones: [
-                    { cx: 0.22, cy: 0.26, rx: 0.18, ry: 0.18 } // 왼쪽 보라색 벚꽃 소원 나무 가지
+                    { cx: 0.225, cy: 0.245, rx: 0.185, ry: 0.195 },
+                    // ② 화면 위쪽으로 뻗은 자카란다 가지 — 상단 중앙·오른쪽까지 꽃잎이 이어진 곳에만 소원을 단다
+                    //    (꽃잎 아래 빈 밤하늘로는 내려가지 않게 사진의 꽃 윤곽을 따라 그린 다각형)
+                    { shape: 'polygon', points: [
+                        [0.300, 0.030], [0.440, 0.026], [0.560, 0.022], [0.660, 0.030],
+                        [0.682, 0.058], [0.672, 0.078], [0.648, 0.100], [0.612, 0.108],
+                        [0.590, 0.124], [0.560, 0.134], [0.520, 0.138], [0.482, 0.136],
+                        [0.444, 0.150], [0.406, 0.178], [0.372, 0.192], [0.344, 0.164],
+                        [0.302, 0.170]
+                    ] }
                 ]
             },
             meadow: {
@@ -2176,7 +2202,8 @@
                     [[0.035, 0.850], [0.965, 0.850], [0.965, 0.955], [0.035, 0.955]]
                 ],
                 treeZones: [
-                    { cx: 0.50, cy: 0.36, rx: 0.26, ry: 0.22 } // 중앙 거대 분홍 소원 나무 수관 전체
+                    // 중앙 거대 분홍 소원 나무 수관 (사진 실측 0.13~0.87 · 0.00~0.63 안쪽)
+                    { cx: 0.50, cy: 0.36, rx: 0.275, ry: 0.23 }
                 ]
             }
         };
@@ -4048,7 +4075,34 @@
             const panel = document.getElementById('teacher-panel');
             if (!panel) return;
             panel.classList.toggle('hidden');
+            // 열 때마다 음악 목록을 새로 그려 '➕ 음악 추가하기'와 우리 반 음악이 항상 보이게 한다
+            if (!panel.classList.contains('hidden') && typeof renderBgmSelectOptions === 'function') {
+                renderBgmSelectOptions();
+            }
         }
+
+        // 비밀번호 입력칸의 눈 모양 버튼: 누르면 가렸던 비밀번호를 보여 주고, 다시 누르면 가린다
+        //  · 휴대폰에서도 누르기 쉽게 입력칸 오른쪽 안쪽에 36px 크기로 붙여 둔다
+        function togglePasswordView(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            if (btn) {
+                const label = show ? '비밀번호 가리기' : '비밀번호 보기';
+                btn.setAttribute('aria-label', label);
+                btn.title = label;
+                btn.classList.toggle('text-amber-300', show);
+                btn.classList.toggle('text-slate-300', !show);
+                const eyeOpen = btn.querySelector('[data-eye="open"]');
+                const eyeOff = btn.querySelector('[data-eye="off"]');
+                if (eyeOpen) eyeOpen.classList.toggle('hidden', show);
+                if (eyeOff) eyeOff.classList.toggle('hidden', !show);
+            }
+            // 커서를 입력칸 끝으로 보내 바로 이어서 칠 수 있게 한다
+            try { input.focus({ preventScroll: true }); const n = input.value.length; input.setSelectionRange(n, n); } catch (e) {}
+        }
+        window.togglePasswordView = togglePasswordView;
 
         function changeTeacherTheme(newTheme) {
             applyThemeToScreen(newTheme);
@@ -4075,6 +4129,12 @@
         }
 
         function changeTeacherBgm(newBgm) {
+            // 목록의 '➕ 음악 추가하기'를 고르면 곡을 바꾸지 않고 넣는 창을 연다 (고른 값은 원래 곡으로 되돌린다)
+            if (newBgm === BGM_ADD_OPTION) {
+                renderBgmSelectOptions();
+                openMusicModal();
+                return;
+            }
             window.appState.bgmSeq = (window.appState.bgmSeq || 0) + 1;
             bgmUserMuted = false;
             try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
@@ -4984,7 +5044,7 @@
         //   · 서로 너무 붙으면 조금씩 밀어내 겹치지 않게 하고, 마지막에 나무(원뿔) 안으로 다시 붙인다
         //   · 같은 화면·같은 개수면 항상 같은 자리가 나온다 (매 프레임 흔들리지 않게 결과를 기억해 둔다)
         // =========================================================
-        const treeCardLayoutCache = { key: '', spots: [] };
+        const treeCardLayoutCache = { key: '', spots: [], layouts: [] };
 
         function halton(index, base) {
             let f = 1, r = 0, i = index;
@@ -4996,7 +5056,8 @@
             return r;
         }
 
-        // 나무 구역의 높이 y에서 원뿔 반폭 (0.150 아래 0.050 → 0.560에서 0.185)
+        // 나무 구역의 높이 y에서 원뿔 반폭
+        //   · curve 1 = 직선 원뿔, 1보다 작으면 아래로 갈수록 완만하게 퍼지는 실제 나뭇잎 모양
         function coneHalfWidthAt(zone, y) {
             const topY = typeof zone.topY === 'number' ? zone.topY : (zone.cy - zone.ry);
             const bottomY = typeof zone.bottomY === 'number' ? zone.bottomY : (zone.cy + zone.ry);
@@ -5005,52 +5066,264 @@
             if (y <= topY) return topHalf;
             if (y >= bottomY) return bottomHalf;
             const t = (y - topY) / Math.max(0.0001, bottomY - topY);
-            return topHalf + (bottomHalf - topHalf) * t;
+            const curve = (typeof zone.curve === 'number' && zone.curve > 0) ? zone.curve : 1;
+            return topHalf + (bottomHalf - topHalf) * Math.pow(t, curve);
         }
 
-        // 카드 한 장의 자리(비율 좌표) 목록 — 화면 크기에 맞춰 카드가 나무 밖으로 나가지 않게 계산한다
-        function computeTreeCardSpots(zone, count, rectW, rectH, cardW, cardH) {
+        // 타원·원뿔 구역의 그 높이 반폭
+        function treeZoneHalfWidthAt(zone, y) {
+            if (zone && zone.shape === 'cone') return coneHalfWidthAt(zone, y);
+            const rx = Number(zone.rx) || 0;
+            const ry = Math.max(0.0001, Number(zone.ry) || 0.0001);
+            const dy = (y - zone.cy) / ry;
+            if (Math.abs(dy) >= 1) return 0;
+            return rx * Math.sqrt(Math.max(0, 1 - dy * dy));
+        }
+
+        // 나무 구역에서 높이 y일 때 가로로 들어 있는 구간 [min, max]
+        //   · 원뿔·타원 = 그 높이 반폭, 다각형 = 수평선과 변이 만나는 곳 (가지처럼 삐죽한 모양도 따라간다)
+        function treeZoneRowSpan(zone, y) {
+            if (zone && zone.shape === 'polygon' && Array.isArray(zone.points) && zone.points.length > 2) {
+                const pts = zone.points;
+                let lo = Infinity, hi = -Infinity;
+                for (let i = 0; i < pts.length; i++) {
+                    const a = pts[i], b = pts[(i + 1) % pts.length];
+                    if ((a[1] > y) === (b[1] > y)) continue;      // 이 높이를 지나지 않는 변
+                    const t = (y - a[1]) / ((b[1] - a[1]) || 0.0000001);
+                    const x = a[0] + (b[0] - a[0]) * t;
+                    if (x < lo) lo = x;
+                    if (x > hi) hi = x;
+                }
+                return (lo <= hi) ? { min: lo, max: hi } : null;
+            }
+            const half = treeZoneHalfWidthAt(zone, y);
+            return { min: zone.cx - half, max: zone.cx + half };
+        }
+
+        // 나무 구역의 위·아래 끝
+        function treeZoneBounds(zone) {
+            if (zone && zone.shape === 'polygon' && Array.isArray(zone.points) && zone.points.length) {
+                let top = 1, bottom = 0, left = 1, right = 0;
+                zone.points.forEach((p) => {
+                    top = Math.min(top, p[1]); bottom = Math.max(bottom, p[1]);
+                    left = Math.min(left, p[0]); right = Math.max(right, p[0]);
+                });
+                return { top, bottom, left, right };
+            }
+            const top = (zone && zone.shape === 'cone' && typeof zone.topY === 'number') ? zone.topY : (zone.cy - zone.ry);
+            const bottom = (zone && zone.shape === 'cone' && typeof zone.bottomY === 'number') ? zone.bottomY : (zone.cy + zone.ry);
+            return {
+                top, bottom,
+                left: (zone.cx - zone.rx) || 0,
+                right: (zone.cx + zone.rx) || 1
+            };
+        }
+
+        // 이름표(작성자 이름)는 카드 아래에 달리므로 그 폭·높이까지 카드 한 장의 자리로 본다.
+        //  · 어떤 이름이 와도 잘리지 않게 가장 넓은 4글자를 재어 둔다
+        const wishTagMeasureCache = {};
+        function measureWishTagWidth(fontPx) {
+            const fp = Math.max(7, Math.round(fontPx || 9));
+            if (wishTagMeasureCache[fp]) return wishTagMeasureCache[fp];
+            let w = fp * 4 + 6;
+            try {
+                const meas = document.createElement('canvas').getContext('2d');
+                meas.font = `bold ${fp}px "Noto Sans KR", sans-serif`;
+                w = Math.ceil(meas.measureText('가나다라').width) + 6;
+            } catch (e) {}
+            wishTagMeasureCache[fp] = w;
+            return w;
+        }
+
+        // 나무 구역의 면적(비율 좌표 기준) — 구역마다 넓이가 달라 소원을 넓은 곳에 더 많이 단다
+        function treeZoneArea(zone) {
+            if (!zone) return 0;
+            if (zone.shape === 'polygon' && Array.isArray(zone.points) && zone.points.length > 2) {
+                let a = 0;
+                for (let i = 0; i < zone.points.length; i++) {
+                    const p = zone.points[i], q = zone.points[(i + 1) % zone.points.length];
+                    a += p[0] * q[1] - q[0] * p[1];
+                }
+                return Math.abs(a) / 2;
+            }
+            if (zone.shape === 'cone') {
+                const topY = typeof zone.topY === 'number' ? zone.topY : (zone.cy - zone.ry);
+                const bottomY = typeof zone.bottomY === 'number' ? zone.bottomY : (zone.cy + zone.ry);
+                const topHalf = typeof zone.topHalf === 'number' ? zone.topHalf : zone.rx * 0.35;
+                const bottomHalf = typeof zone.bottomHalf === 'number' ? zone.bottomHalf : zone.rx;
+                return (topHalf + bottomHalf) * Math.max(0, bottomY - topY);
+            }
+            return Math.PI * Math.max(0, zone.rx) * Math.max(0, zone.ry);
+        }
+
+        // 소원을 어느 구역에 달지 정하는 순서표
+        //   · 구역 넓이(화면에 보이는 부분)에 비례해 돌아가며 배치해서, 좁은 가지 구역에 카드가 몰려 겹치지 않게 한다
+        //   · 동시에 앞쪽 소원부터 여러 구역에 고루 달려서 한쪽 나무만 빽빽해지지 않는다
+        //   · 세로 휴대폰처럼 배경이 잘려 보일 때는 가려지는 구역의 몫을 줄인다 (안 보이는 곳에 카드가 쌓이지 않게)
+        function buildTreeZonePattern(zones, visible) {
+            const visL = (visible && Number.isFinite(visible.left)) ? visible.left : 0;
+            const visR = (visible && Number.isFinite(visible.right)) ? visible.right : 1;
+            const areas = zones.map((z) => {
+                const b = treeZoneBounds(z);
+                const w = Math.max(0.0001, b.right - b.left);
+                const seen = Math.max(0, Math.min(b.right, visR) - Math.max(b.left, visL));
+                const frac = Math.max(0.15, Math.min(1, seen / w));   // 완전히 가려져도 조금은 남긴다
+                return treeZoneArea(z) * frac;
+            });
+            const sum = areas.reduce((a, b) => a + b, 0) || 1;
+            const PATTERN_LEN = 24;
+            const weights = areas.map((a) => Math.max(1, Math.round(PATTERN_LEN * a / sum)));
+            const used = zones.map(() => 0);
+            const pattern = [];
+            for (let k = 0; k < PATTERN_LEN; k++) {
+                let best = 0, bestScore = -Infinity;
+                for (let i = 0; i < zones.length; i++) {
+                    const score = (k + 1) * weights[i] / PATTERN_LEN - used[i];
+                    if (score > bestScore) { bestScore = score; best = i; }
+                }
+                used[best] += 1;
+                pattern.push(best);
+            }
+            return pattern;
+        }
+
+        // 카드 한 장이 나무 안에 들어가는 자리 계산기
+        //   · 카드 위(고리 실)·아래(이름표)까지 모두 구역 안에 있어야 한다
+        //   · 구역 밖으로 나간 좌표는 가장 가까운 나무 안쪽으로 붙여 준다 (clampSpot)
+        function treeCardLayout(zone, rectW, rectH, pads) {
+            const invW = 1 / Math.max(1, rectW);
+            const invH = 1 / Math.max(1, rectH);
+            const padXR = Math.max(0, pads.side) * invW;
+            const padTopR = Math.max(0, pads.top) * invH;
+            // 카드 아래 이름표는 나무 잎에 매달린 것처럼 조금 내려와도 되지만(가지 구역),
+            // 나무가 통째로 채워진 원뿔·타원에서는 이름표까지 안쪽에 있어야 밤하늘로 삐져나오지 않는다
+            const tagHangR = Math.max(0, pads.bottom) * invH * (zone.shape === 'polygon' ? 0.55 : 1);
+
+            const bounds = treeZoneBounds(zone);
+            const spanTop = bounds.top + padTopR;
+            const spanBottom = Math.max(spanTop + 0.004, bounds.bottom - tagHangR);
+            const centerX = (typeof zone.cx === 'number') ? zone.cx : ((bounds.left + bounds.right) / 2);
+            // 세로 휴대폰 화면 밖으로 밀리지 않게 가운데 이 폭까지만 쓰는 구역(크리스마스 원뿔)
+            const phoneSafeHalf = (typeof zone.phoneSafeHalf === 'number') ? zone.phoneSafeHalf : 1;
+
+            const spanAt = (y) => {
+                const s = treeZoneRowSpan(zone, y);
+                if (!s) return null;
+                let lo = s.min, hi = s.max;
+                if (zone.shape === 'cone') {
+                    lo = Math.max(lo, centerX - phoneSafeHalf);
+                    hi = Math.min(hi, centerX + phoneSafeHalf);
+                }
+                return (hi > lo) ? { lo, hi } : null;
+            };
+
+            // 카드 몸통(위·가운데·아래)과 이름표가 모두 구역 안에 들어가는지 — 카드 폭·이름표 폭까지 본다
+            const fits = (x, y) => {
+                const rows = [y - padTopR, y - padTopR * 0.5, y, y + tagHangR * 0.5, y + tagHangR];
+                for (let r = 0; r < rows.length; r++) {
+                    const s = spanAt(rows[r]);
+                    if (!s) return false;
+                    if (x - padXR < s.lo - 1e-6 || x + padXR > s.hi + 1e-6) return false;
+                }
+                return true;
+            };
+
+            // 그 높이에서 카드가 통째로 들어가는 가로 구간들 (가지처럼 모양이 삐죽해도 따라간다)
+            const validRanges = (y) => {
+                if (y < spanTop - 1e-6 || y > spanBottom + 1e-6) return [];
+                const steps = 64;
+                const ranges = [];
+                let cur = null;
+                for (let k = 0; k <= steps; k++) {
+                    const x = bounds.left + (bounds.right - bounds.left) * (k / steps);
+                    if (fits(x, y)) {
+                        if (!cur) cur = { lo: x, hi: x };
+                        else cur.hi = x;
+                    } else if (cur) {
+                        if (cur.hi > cur.lo) ranges.push(cur);
+                        cur = null;
+                    }
+                }
+                if (cur && cur.hi > cur.lo) ranges.push(cur);
+                return ranges;
+            };
+
+            const rangeWidth = (ranges) => ranges.reduce((a, r) => a + (r.hi - r.lo), 0);
+
+            // 높이 y 근처에서 카드가 들어가는 자리를 찾는다 (가까운 높이 → 넓은 구간 순)
+            const findSpot = (y, preferredX) => {
+                const base = Math.max(spanTop, Math.min(spanBottom, Number.isFinite(y) ? y : centerX));
+                const step = Math.max(0.0015, padTopR * 0.35);
+                for (let k = 0; k <= 64; k++) {
+                    const tries = (k === 0) ? [base] : [base - k * step, base + k * step];
+                    for (let i = 0; i < tries.length; i++) {
+                        const yy = tries[i];
+                        if (yy < spanTop - 1e-6 || yy > spanBottom + 1e-6) continue;
+                        const ranges = validRanges(yy);
+                        if (!ranges.length) continue;
+                        const px = Number.isFinite(preferredX) ? preferredX : centerX;
+                        let best = ranges[0], bestD = Infinity;
+                        ranges.forEach((r) => {
+                            const cx = Math.max(r.lo, Math.min(r.hi, px));
+                            const d = Math.abs(cx - px);
+                            if (d < bestD) { bestD = d; best = r; }
+                        });
+                        const x = Math.max(best.lo, Math.min(best.hi, px));
+                        return { x, y: yy };
+                    }
+                    if (base - k * step < spanTop && base + k * step > spanBottom) break;
+                }
+                return null;
+            };
+
+            // 어떤 좌표든 나무 안쪽으로 붙인다 (예전 좌표·계산 오차 모두 여기서 정리된다)
+            const clampSpot = (spot) => {
+                const y = Math.max(spanTop, Math.min(spanBottom, Number(spot && spot.y)));
+                const x = Number(spot && spot.x);
+                if (Number.isFinite(x) && fits(x, y)) return { x, y };     // 이미 나무 안쪽이면 그대로 (매 프레임 빠르게)
+                const found = findSpot(y, Number.isFinite(x) ? x : centerX);
+                return found || { x: centerX, y };
+            };
+
+            return { spanTop, spanBottom, centerX, fits, validRanges, rangeWidth, findSpot, clampSpot, bounds };
+        }
+
+        // 구역 하나에 카드 count장을 놓을 기본 자리 (격자 없이 고른 분포 — Halton 수열)
+        function computeZoneBaseSpots(layout, count) {
             const spots = [];
-            if (count <= 0) return spots;
-
-            // px 단위 여백을 배경 비율로 바꾼다 (카드 반폭 + 여유, 아래는 이름표 높이까지)
-            const padX = (cardW * 0.5 + 5) / Math.max(1, rectW);
-            const padTop = (cardH * 0.5 + 7) / Math.max(1, rectH);
-            const padBottom = (cardH * 0.5 + 13) / Math.max(1, rectH);
-            const minDx = (cardW + 5) / Math.max(1, rectW);
-            const minDy = (cardH + 13) / Math.max(1, rectH);
-
-            const isCone = zone.shape === 'cone';
-            const topY = isCone ? zone.topY : zone.cy - zone.ry;
-            const bottomY = isCone ? zone.bottomY : zone.cy + zone.ry;
-            const spanTop = topY + padTop;
-            const spanBottom = Math.max(spanTop + 0.01, bottomY - padBottom);
-            // 세로 휴대폰 화면에 보이는 폭(배경의 가운데 약 26%)을 넘으면 카드가 화면 밖으로 나간다.
-            //  · 그보다 넓은 자리는 화면 밖으로 밀리므로, 휴대폰에서도 다 보이는 폭까지만 쓴다
-            const phoneSafeHalf = typeof zone.phoneSafeHalf === 'number' ? zone.phoneSafeHalf : 1;
-
-            const halfWidthAt = (y) => Math.min(phoneSafeHalf, isCone ? coneHalfWidthAt(zone, y) : zone.rx * Math.sqrt(Math.max(0, 1 - Math.pow((y - zone.cy) / Math.max(0.0001, zone.ry), 2))));
-
+            const spanH = Math.max(0.02, layout.spanBottom - layout.spanTop);
             for (let i = 0; i < count; i++) {
-                // 높이는 위에서 아래로 고르게, 좌우는 번갈아 퍼지게 (Halton 수열)
+                // 높이는 위에서 아래로 고르게, 좌우는 번갈아 퍼지게
                 const v = count === 1 ? 0.45 : halton(i + 1, 2);
                 const h = halton(i + 1, 3);
-                const y = spanTop + (spanBottom - spanTop) * v;
-                const usable = Math.max(0.004, halfWidthAt(y) - padX);
-                spots.push({ x: zone.cx + (h * 2 - 1) * usable, y: y });
+                const y = layout.spanTop + spanH * v;
+                const ranges = layout.validRanges(y);
+                if (!ranges.length) {
+                    const found = layout.findSpot(y, layout.centerX);
+                    spots.push(found || { x: layout.centerX, y: y });
+                    continue;
+                }
+                // 그 높이에서 카드가 들어가는 구간들을 이어 붙인 폭에서 h 위치를 고른다 (넓은 가지에 더 많이)
+                const total = layout.rangeWidth(ranges);
+                let target = h * total, acc = 0, x = ranges[0].lo;
+                for (let r = 0; r < ranges.length; r++) {
+                    const w = ranges[r].hi - ranges[r].lo;
+                    if (target <= acc + w) { x = ranges[r].lo + (target - acc); break; }
+                    acc += w;
+                    x = ranges[r].hi;
+                }
+                spots.push({ x, y });
             }
+            return spots;
+        }
 
-            // 카드끼리 겹치면 조금씩 밀어낸다 (많아도 몇 번이면 자리가 잡힌다)
-            const clampTo = (p) => {
-                p.y = Math.max(spanTop, Math.min(spanBottom, p.y));
-                const usable = Math.max(0.004, halfWidthAt(p.y) - padX);
-                p.x = Math.max(zone.cx - usable, Math.min(zone.cx + usable, p.x));
-            };
-            for (let iter = 0; iter < 36; iter++) {
+        // 카드끼리 겹치면 조금씩 밀어낸다 (구역이 여럿이면 구역끼리 겹치는 자리도 함께 정리한다)
+        function relaxTreeSpots(flat, layouts, minDx, minDy) {
+            for (let iter = 0; iter < 40; iter++) {
                 let moved = false;
-                for (let i = 0; i < spots.length; i++) {
-                    for (let j = i + 1; j < spots.length; j++) {
-                        const a = spots[i], b = spots[j];
+                for (let i = 0; i < flat.length; i++) {
+                    for (let j = i + 1; j < flat.length; j++) {
+                        const a = flat[i], b = flat[j];
                         const dx = b.x - a.x, dy = b.y - a.y;
                         const adx = Math.abs(dx), ady = Math.abs(dy);
                         if (adx >= minDx || ady >= minDy) continue;
@@ -5065,11 +5338,47 @@
                         }
                     }
                 }
-                spots.forEach(clampTo);
+                for (let i = 0; i < flat.length; i++) {
+                    const p = flat[i];
+                    const fixed = layouts[p.zi].clampSpot(p);
+                    p.x = fixed.x; p.y = fixed.y;
+                }
                 if (!moved) break;
             }
-            spots.forEach(clampTo);
-            return spots;
+            return flat;
+        }
+
+        // 테마의 나무 구역 전체에 카드 자리를 배분한다
+        //   · 구역마다 넓이에 맞춰 장수를 나누고, 모든 카드를 한꺼번에 놓아 겹치지 않게 한다
+        function computeAllTreeCardSpots(zones, counts, rectW, rectH, cardW, cardH, pads) {
+            const padInfo = pads || {
+                side: cardW * 0.5 + 5,
+                top: cardH * 0.5 + 9,
+                bottom: cardH * 0.5 + 16
+            };
+            const layouts = zones.map((z) => treeCardLayout(z, rectW, rectH, padInfo));
+            const invW = 1 / Math.max(1, rectW);
+            const invH = 1 / Math.max(1, rectH);
+            const flat = [];
+            zones.forEach((z, zi) => {
+                const base = computeZoneBaseSpots(layouts[zi], counts[zi] || 0);
+                base.forEach((p) => flat.push({ zi, x: p.x, y: p.y }));
+            });
+            // 카드끼리 겹치지 않게 필요한 최소 간격 (나무가 좁아 다 못 지키면 조금 줄인다)
+            let minSpanH = 0.5;
+            layouts.forEach((L) => { minSpanH = Math.min(minSpanH, L.spanBottom - L.spanTop); });
+            // 카드끼리 겹치지 않게 필요한 최소 간격 — 이름표 폭까지 고려한다
+            const minDx = Math.min((Math.max(cardW, padInfo.tagW || 0) + 4) * invW, 0.24);
+            const minDy = Math.min((cardH + (padInfo.tagH || 10) + 8) * invH, Math.max(0.02, minSpanH) * 0.95);
+            relaxTreeSpots(flat, layouts, minDx, minDy);
+            for (let i = 0; i < flat.length; i++) {
+                const p = flat[i];
+                const fixed = layouts[p.zi].clampSpot(p);
+                p.x = fixed.x; p.y = fixed.y;
+            }
+            const spots = zones.map(() => []);
+            flat.forEach((p) => spots[p.zi].push({ x: p.x, y: p.y }));
+            return { spots, layouts };
         }
 
         // 나무에 매달린 소원 카드는 모양·색이 늘 같으므로 색·크기별로 한 번만 그려 두고
@@ -5212,27 +5521,21 @@
             return null;
         }
 
+        // 다른 친구 소원 카드 아래에 다는 작성자 이름표 (이름만)
+        //   · 2026-11-29: 소원을 나무에 달 때 캐릭터까지 그리면 카드가 커지고 나무가 가려져서
+        //     미니 캐릭터는 빼고 이름만 남겼다 (누가 썼는지는 이름으로 충분)
         function getWishAuthorTagSprite(wish, fontPx) {
             const fp = Math.max(7, Math.round(fontPx || 9));
             const name = Array.from(String((wish && wish.author) || '친구')).slice(0, 4).join('');
-            const info = getWishAuthorAvatarInfo(wish);
-            const drawMode = !!(info && info.customMode === 'draw');
-            const preset = (!drawMode && info && info.preset) ? info.preset : null;
-            const img = drawMode ? getWishAuthorImage(info && info.customDataUrl) : null;
-            const imgReady = !!(img && img.complete && img.naturalWidth > 0);
-            const hasAvatar = !!(preset || imgReady);
-            const presetKey = preset ? [preset.model, preset.face, preset.hat, preset.color].join(',') : '';
-            const cacheKey = [name, fp, presetKey, imgReady ? 'img' : (drawMode ? 'wait' : 'none')].join('|');
+            const cacheKey = [name, fp].join('|');
             if (wishAuthorTagCache[cacheKey]) return wishAuthorTagCache[cacheKey];
 
             const meas = document.createElement('canvas').getContext('2d');
             const font = `bold ${fp}px "Noto Sans KR", sans-serif`;
             meas.font = font;
             const textW = Math.ceil(meas.measureText(name).width);
-            const avatarH = Math.ceil(fp * 1.6);
             const padX = 3;
-            const avatarW = hasAvatar ? Math.ceil(avatarH * 0.85) : 0;
-            const w = Math.ceil(textW + padX * 2 + (avatarW ? avatarW + 2 : 0));
+            const w = Math.ceil(textW + padX * 2);
             const h = Math.ceil(fp * 1.75);
             const cv = document.createElement('canvas');
             cv.width = w;
@@ -5245,23 +5548,12 @@
             c.roundRect(0.5, 0.5, w - 1, h - 1, h / 2);
             c.fill();
             c.stroke();
-            if (hasAvatar) {
-                if (imgReady) {
-                    const dh = h - 3;
-                    const dw = Math.max(4, dh * (img.naturalWidth / Math.max(1, img.naturalHeight)));
-                    c.drawImage(img, padX + (avatarW - dw) / 2, h - 1.5 - dh, dw, dh);
-                } else if (preset) {
-                    // 기본 캐릭터는 약 110단위 높이 → 이름표 높이에 맞춰 줄여 그린다
-                    drawPresetCharacterOnContext(c, preset, padX + avatarW / 2, h - 1.5, (h - 3) / 110, 0, { moveAmount: 0, time: 0, seed: 0 });
-                }
-            }
             c.font = font;
             c.fillStyle = '#ffffff';
-            c.textAlign = 'left';
+            c.textAlign = 'center';
             c.textBaseline = 'middle';
-            c.fillText(name, padX + (avatarW ? avatarW + 2 : 0), h / 2 + 0.5);
-            // 직접 그린 그림이 아직 안 읽혔으면 캐시하지 않는다 (다음 프레임에 캐릭터까지 그려 다시 만든다)
-            if (!(drawMode && !imgReady)) wishAuthorTagCache[cacheKey] = cv;
+            c.fillText(name, w / 2, h / 2 + 0.5);
+            wishAuthorTagCache[cacheKey] = cv;
             return cv;
         }
 
@@ -5793,24 +6085,51 @@
             const zones = cfg.treeZones || [{ cx: 0.5, cy: 0.4, rx: 0.16, ry: 0.2 }];
             const cardW = W < 900 ? 15 : 19;
             const cardH = W < 900 ? 21 : 26;
+            // 카드 아래에는 작성자 이름표만 달린다(캐릭터 없음) — 그 폭·높이까지 카드 한 장의 자리로 잡아
+            // 이름표가 나무 밖 밤하늘로 삐져나오지 않게 한다
+            const tagFp = W < 900 ? 8 : 9;
+            const tagW = measureWishTagWidth(tagFp);
+            const tagH = Math.ceil(tagFp * 1.75);
+            const cardPads = {
+                side: Math.max(cardW * 0.5, tagW * 0.5) + 5,
+                top: cardH * 0.5 + 9,          // 카드 위 고리 실까지
+                bottom: cardH * 0.5 + tagH + 5, // 카드 아래 이름표까지
+                tagW, tagH
+            };
 
             // 화면 크기·소원 개수가 그대로면 앞서 계산한 자리를 그대로 쓴다 (매 프레임 다시 계산하지 않게)
-            const layoutKey = [theme, wishes.length, Math.round(bgRect.dw), Math.round(bgRect.dh), cardW].join('|');
+            const layoutKey = [theme, wishes.length, Math.round(bgRect.dw), Math.round(bgRect.dh), cardW, tagW].join('|');
             if (treeCardLayoutCache.key !== layoutKey) {
-                treeCardLayoutCache.spots = zones.map((z, zi) => {
-                    const inZone = wishes.filter((w, idx) => idx % zones.length === zi).length;
-                    return computeTreeCardSpots(z, inZone, bgRect.dw, bgRect.dh, cardW, cardH);
-                });
+                // 소원을 달 구역 차례표(넓이·화면에 보이는 비율)와 구역별 카드 수
+                //  · 화면에 보이는 폭은 '나무가 가운데 온 처음 위치' 기준으로 잡는다
+                //    (좌우로 끌어 볼 때마다 카드 자리가 다시 계산되어 흔들리지 않게)
+                const homeDx = bgRect.pannable
+                    ? Math.max(bgRect.dxMin, Math.min(0, W / 2 - get2DThemeFocusX(theme) * bgRect.dw))
+                    : bgRect.dx;
+                const visLeft = Math.max(0, -homeDx) / Math.max(1, bgRect.dw);
+                const visRight = Math.min(W, bgRect.dw - homeDx) / Math.max(1, bgRect.dw);
+                const pattern = buildTreeZonePattern(zones, { left: visLeft, right: visRight });
+                const zoneCounts = zones.map(() => 0);
+                wishes.forEach((w, idx) => { zoneCounts[pattern[idx % pattern.length]] += 1; });
+                const built = computeAllTreeCardSpots(zones, zoneCounts, bgRect.dw, bgRect.dh, cardW, cardH, cardPads);
+                treeCardLayoutCache.pattern = pattern;
+                treeCardLayoutCache.spots = built.spots;
+                treeCardLayoutCache.layouts = built.layouts;
                 treeCardLayoutCache.key = layoutKey;
             }
             const layoutSpots = treeCardLayoutCache.spots || [];
+            const layoutHelpers = treeCardLayoutCache.layouts || [];
+            const zonePattern = treeCardLayoutCache.pattern || zones.map((z, i) => i);
             const zoneCursor = zones.map(() => 0);
 
             wishes.forEach((w, idx) => {
-                const zi = idx % zones.length;
+                const zi = zonePattern[idx % zonePattern.length] % zones.length;
                 const zone = zones[zi];
                 const spotsInZone = layoutSpots[zi] || [];
-                const spot = spotsInZone[zoneCursor[zi]++] || { x: zone.cx, y: zone.cy };
+                const spotRaw = spotsInZone[zoneCursor[zi]++] || { x: (typeof zone.cx === 'number' ? zone.cx : 0.5), y: (typeof zone.cy === 'number' ? zone.cy : 0.35) };
+                // 혹시 계산이 어긋났거나 예전 좌표가 남아 있어도 화면에 그릴 때 한 번 더 나무 안쪽으로 붙인다
+                const helper = layoutHelpers[zi] || treeCardLayout(zone, bgRect.dw, bgRect.dh, cardPads);
+                const spot = helper.clampSpot(spotRaw);
 
                 const sway = Math.sin(now * 0.0024 + idx * 0.9) * 2.2;
                 // 소원 카드는 화면이 아니고 배경 이미지 기준 좌표에 매달아, 화면 비율이 달라져도 나무 가지에 붙어 있게 한다
@@ -5836,26 +6155,24 @@
                 ctx.drawImage(cardSprite, -cardSprite.width / 2, -cardSprite.height / 2);
 
                 if (myMine) {
-                    // 내 소원: 노란 테두리 + 내 캐릭터 + '내 소원' 이름표로 한눈에 알아보게 한다
+                    // 내 소원: 노란 테두리 + '내 소원' 이름표로 한눈에 알아보게 한다 (캐릭터 그림은 달지 않는다)
                     const pulse = 0.55 + 0.3 * Math.sin(now * 0.004 + idx);
                     ctx.strokeStyle = `rgba(253, 224, 71, ${pulse.toFixed(3)})`;
                     ctx.lineWidth = 2;
                     ctx.beginPath();
                     ctx.roundRect(-cardW / 2 - 1.5, -cardH / 2 - 1.5, cardW + 3, cardH + 3, 5);
                     ctx.stroke();
-                    const miniChar = getMyWishAvatarCanvas(W < 900 ? 21 : 24);
-                    if (miniChar) ctx.drawImage(miniChar, cardW / 2 + 1, cardH / 2 - miniChar.height + 3);
-                    const mineTag = getMyWishTagSprite(W < 900 ? 8 : 9);
-                    if (mineTag) ctx.drawImage(mineTag, -mineTag.width / 2, cardH / 2 + 3);
+                    const mineTag = getMyWishTagSprite(tagFp);
+                    if (mineTag) ctx.drawImage(mineTag, -mineTag.width / 2, cardH / 2 + 2);
                 } else {
-                    // 다른 친구 소원: 카드 아래에 작은 캐릭터 + 이름표 (카드를 크게 키우지 않는다)
-                    const authorTag = getWishAuthorTagSprite(w, W < 900 ? 8 : 9);
+                    // 다른 친구 소원: 카드 아래에 작성자 이름표만 (미니 캐릭터는 달지 않는다)
+                    const authorTag = getWishAuthorTagSprite(w, tagFp);
                     if (authorTag) ctx.drawImage(authorTag, -authorTag.width / 2, cardH / 2 + 2);
                 }
                 ctx.restore();
 
                 // 마우스를 올렸을 때 카드+이름표까지 한 덩어리로 잡히도록 영역을 조금 넉넉히 둔다
-                renderedTreeCardHitboxes.push({ wish: w, cx, cy: cy + 3, w: cardW, h: cardH + 12 });
+                renderedTreeCardHitboxes.push({ wish: w, cx, cy: cy + 3, w: cardW, h: cardH + tagH + 6 });
             });
 
             // 3. 원근감(Y좌표 기반 크기 조절)을 적용해 모든 캐릭터 Y정렬 렌더링
@@ -6851,6 +7168,8 @@
             { value: 'wind', label: '🎵 잔잔한 음악' },
             { value: 'off', label: '🔇 음악 끄기' }
         ];
+        // 음악 목록 맨 아래 항목: 고르면 우리 반 음악을 넣는 창이 열린다
+        const BGM_ADD_OPTION = '__add_music__';
 
         // 강사 패널의 음악 목록에 '우리 반 음악'을 함께 넣는다 (목록이 바뀔 때만 다시 그린다)
         function renderBgmSelectOptions() {
@@ -6859,6 +7178,8 @@
             const tracks = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
             const opts = BGM_BUILTIN_OPTIONS.slice();
             tracks.forEach((t) => opts.push({ value: 'custom:' + t.id, label: '🎧 ' + (t.title || '우리 반 음악') }));
+            // 맨 아래에 '음악 추가하기' — 음악을 고르는 이 목록 안에서 바로 넣을 수 있게 한다
+            opts.push({ value: BGM_ADD_OPTION, label: '➕ 음악 추가하기' });
             const sig = opts.map((o) => o.value + '|' + o.label).join('§');
             if (sel._wishSig !== sig) {
                 sel._wishSig = sig;
@@ -7550,7 +7871,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-6';
+        const APP_BUILD = '2026-11-29-7';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
