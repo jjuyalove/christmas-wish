@@ -4774,7 +4774,7 @@
             const img = drawMode ? (myPlayer.customImg || null) : null;
             const presetKey = [preset.model, preset.face, preset.hat, preset.color].join('|');
             const key = drawMode
-                ? `d:${h}:${(window.appState.customDataUrl || '').length}`
+                ? `d:${h}:${(window.appState.customDataUrl || '').length}:${(window.appState.customDataUrl || '').slice(-24)}`
                 : `p:${h}:${presetKey}`;
             if (myWishAvatarCache[key]) return myWishAvatarCache[key];
             // 직접 그린 캐릭터는 그림이 아직 안 읽혔으면 이번 프레임은 건너뛴다 (다음 프레임에 그려진다)
@@ -5358,9 +5358,9 @@
                     ctx.beginPath();
                     ctx.roundRect(-cardW / 2 - 1.5, -cardH / 2 - 1.5, cardW + 3, cardH + 3, 5);
                     ctx.stroke();
-                    const miniChar = getMyWishAvatarCanvas(W < 900 ? 21 : 25);
+                    const miniChar = getMyWishAvatarCanvas(W < 900 ? 23 : 27);
                     if (miniChar) ctx.drawImage(miniChar, cardW / 2 + 1, cardH / 2 - miniChar.height + 3);
-                    const mineTag = getMyWishTagSprite(W < 900 ? 8 : 9);
+                    const mineTag = getMyWishTagSprite(W < 900 ? 9 : 10);
                     if (mineTag) ctx.drawImage(mineTag, -mineTag.width / 2, cardH / 2 + 3);
                 }
                 ctx.restore();
@@ -6819,7 +6819,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-2';
+        const APP_BUILD = '2026-11-29-3';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
