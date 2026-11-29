@@ -5398,7 +5398,7 @@
 
         // 카드끼리 겹치면 조금씩 밀어낸다 (구역이 여럿이면 구역끼리 겹치는 자리도 함께 정리한다)
         function relaxTreeSpots(flat, layouts, minDx, minDy) {
-            for (let iter = 0; iter < 70; iter++) {
+            for (let iter = 0; iter < 120; iter++) {
                 let moved = false;
                 for (let i = 0; i < flat.length; i++) {
                     for (let j = i + 1; j < flat.length; j++) {
@@ -8052,7 +8052,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-14';
+        const APP_BUILD = '2026-11-29-15';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
