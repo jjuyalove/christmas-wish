@@ -4854,9 +4854,10 @@
             if (!tip || !authEl || !textEl) return;
 
             wishTooltipWish = wish || null;
-            const authorText = (wish && wish.author) ? wish.author : '친구';
+            const authorText = String((wish && wish.author) ? wish.author : '친구').trim();
             // 2026-11-29: 이름으로 통일 — '내 소원' 이름표나 미니 캐릭터 없이 작성자 이름만 보여 준다
-            authEl.textContent = `✨ ${authorText}님의 소원`;
+            //   ('산타선생님'처럼 이름 끝이 '님'이면 '님님의 소원'이 되지 않게 한 번만 붙인다)
+            authEl.textContent = `✨ ${authorText}${authorText.endsWith('님') ? '의' : '님의'} 소원`;
 
             const fullText = String((wish && wish.text) || '');
             // 아주 긴 소원은 말풍선이 화면을 다 덮지 않게 앞부분만 보여 준다
@@ -7181,7 +7182,8 @@
 
                 const who = document.createElement('div');
                 who.className = 'text-[11px] font-extrabold text-amber-300 truncate';
-                who.textContent = '✨ ' + ((w && w.author) ? w.author : '친구') + '님의 소원';
+                const authorName = ((w && w.author) ? String(w.author).trim() : '친구');
+                who.textContent = '✨ ' + authorName + (authorName.endsWith('님') ? '의' : '님의') + ' 소원';
 
                 const body = document.createElement('div');
                 body.className = 'text-xs font-semibold text-white break-words whitespace-pre-wrap mt-0.5';
@@ -8031,7 +8033,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-11';
+        const APP_BUILD = '2026-11-29-12';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
