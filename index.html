@@ -4509,7 +4509,9 @@
             }
             tip.classList.toggle('pointer-events-auto', deletable);
 
-            tip.style.left = Math.max(120, Math.min(window.innerWidth - 120, screenX)) + 'px';
+            // 오른쪽 끝 카드를 눌렀을 때 ✕ 버튼이 화면 밖으로 밀리지 않게 여유를 더 둔다
+            const tipMargin = deletable ? 136 : 120;
+            tip.style.left = Math.max(tipMargin, Math.min(window.innerWidth - tipMargin, screenX)) + 'px';
             tip.style.top = Math.max(75, screenY - 12) + 'px';
             tip.classList.remove('hidden');
 
@@ -6836,7 +6838,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-4';
+        const APP_BUILD = '2026-11-29-5';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
