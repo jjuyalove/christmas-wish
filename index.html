@@ -934,11 +934,12 @@
                     class="w-full px-3 py-2 rounded-xl bg-slate-950 text-white text-sm font-bold placeholder-slate-500 border border-slate-600 focus:border-sky-400 focus:outline-none">
 
                 <div class="flex items-center gap-1.5">
-                    <input type="file" id="custom-track-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.flac" class="hidden" onchange="handleCustomTrackFile(event)">
-                    <button type="button" id="custom-track-file-btn" onclick="document.getElementById('custom-track-file').click()"
-                        class="px-3 py-2 rounded-xl bg-sky-800 hover:bg-sky-700 text-sky-50 text-xs font-extrabold border border-sky-500/70 whitespace-nowrap active:scale-95 transition-all">
+                    <input type="file" id="custom-track-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.flac" class="sr-only" onchange="handleCustomTrackFile(event)">
+                    <!-- 파일 입력은 label로 직접 누르게 한다 (예전처럼 스크립트로 .click()을 부르면 막는 휴대폰 브라우저가 있어 '첨부가 안 되는' 일이 있었다) -->
+                    <label for="custom-track-file" id="custom-track-file-label"
+                        class="px-3 py-2 rounded-xl bg-sky-800 hover:bg-sky-700 text-sky-50 text-xs font-extrabold border border-sky-500/70 whitespace-nowrap active:scale-95 transition-all cursor-pointer select-none">
                         📁 내 폰에서 음악 고르기
-                    </button>
+                    </label>
                     <span id="custom-track-file-name" class="text-[10px] text-slate-400 truncate">5MB까지 (노래 한 곡 OK)</span>
                 </div>
 
@@ -6833,11 +6834,14 @@
 
         function setMusicBusy(busy) {
             const btn = document.getElementById('custom-track-add-btn');
-            const fileBtn = document.getElementById('custom-track-file-btn');
+            const fileLabel = document.getElementById('custom-track-file-label');
             const titleEl = document.getElementById('custom-track-title');
             const urlEl = document.getElementById('custom-track-url');
             if (btn) { btn.disabled = !!busy; btn.textContent = busy ? '⏳ 저장하는 중...' : '➕ 목록에 넣기'; }
-            if (fileBtn) fileBtn.disabled = !!busy;
+            if (fileLabel) {
+                fileLabel.classList.toggle('pointer-events-none', !!busy);
+                fileLabel.classList.toggle('opacity-60', !!busy);
+            }
             if (titleEl) titleEl.disabled = !!busy;
             if (urlEl) urlEl.disabled = !!busy;
         }
