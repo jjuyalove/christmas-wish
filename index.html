@@ -1128,7 +1128,11 @@
         const playerRef = (roomId, uid) => doc(db, ...ROOT_PATH, 'rooms', roomId, 'players', uid);
 
         // 컬렉션을 통째로 구독하지 않도록 최근 것만 받는다 (무제한 읽기·느려짐 방지)
-        const SUB_LIMITS = { chats: 100, tree_wishes: 200, wishes: 200 };
+        // 한 반 30~40명이 동시에 접속해 소원을 30~100개까지 달아도 넉넉하도록 여유를 둔다
+        //   · players: 접속자 목록 (한 반 30명 + 선생님 기기 몇 대까지 충분)
+        //   · tree_wishes·wishes: 나무 카드와 하늘 풍등
+        //   · chats: 실시간 대화 최근 줄 수
+        const SUB_LIMITS = { players: 120, chats: 150, tree_wishes: 250, wishes: 250 };
 
         // ---- 참가자 수명 정책 ("학생이 보였다 안 보였다" 깜빡임 방지) ----
         //  · 하트비트: 30초마다 내 캐릭터 문서의 updatedAt을 갱신한다
@@ -1544,7 +1548,8 @@
             //   ① 화면을 가리는 것만으로는 문서를 지우지 않는다(지우기는 오직 홈 🏠 나가기 버튼에서만)
             //   ② 하트비트 30초 · 유령 판정 10분(기기 간 시계 오차 1~2분은 거뜬하게 넘김)
             //   ③ 서버에서 "지워졌다"는 신호도 2.5초 유예를 두고 지운다(잠깐 사라졌다 돌아오는 깜빡임 차단)
-            roomUnsubs.push(onSnapshot(roomSubCol(roomId, 'players'), (snap) => {
+            const playersQuery = query(roomSubCol(roomId, 'players'), limit(SUB_LIMITS.players));
+            roomUnsubs.push(onSnapshot(playersQuery, (snap) => {
                 const now = Date.now();
                 snap.docChanges().forEach((change) => {
                     const id = change.doc.id;
@@ -5391,7 +5396,7 @@
 
         // 카드끼리 겹치면 조금씩 밀어낸다 (구역이 여럿이면 구역끼리 겹치는 자리도 함께 정리한다)
         function relaxTreeSpots(flat, layouts, minDx, minDy) {
-            for (let iter = 0; iter < 40; iter++) {
+            for (let iter = 0; iter < 70; iter++) {
                 let moved = false;
                 for (let i = 0; i < flat.length; i++) {
                     for (let j = i + 1; j < flat.length; j++) {
@@ -6094,11 +6099,19 @@
             renderedTreeCardHitboxes = [];
             const wishes = window.treeWishes || [];
             const zones = cfg.treeZones || [{ cx: 0.5, cy: 0.4, rx: 0.16, ry: 0.2 }];
-            const cardW = W < 900 ? 15 : 19;
-            const cardH = W < 900 ? 21 : 26;
+            // 소원이 많아질수록 카드를 조금씩 작게 그린다 — 한 반 30명이 30~60개의 소원을 달아도
+            // 카드가 서로 겹치거나 나무 밖 밤하늘로 삐져나오지 않게 하기 위해서다.
+            const wishCount = wishes.length;
+            const cardScale = wishCount <= 12 ? 1
+                : wishCount <= 24 ? 0.88
+                : wishCount <= 40 ? 0.78
+                : wishCount <= 60 ? 0.68
+                : 0.60;
+            const cardW = Math.max(9, Math.round((W < 900 ? 15 : 19) * cardScale * 10) / 10);
+            const cardH = Math.max(12, Math.round((W < 900 ? 21 : 26) * cardScale * 10) / 10);
             // 카드 아래에는 작성자 이름표만 달린다(캐릭터 없음) — 그 폭·높이까지 카드 한 장의 자리로 잡아
             // 이름표가 나무 밖 밤하늘로 삐져나오지 않게 한다
-            const tagFp = W < 900 ? 8 : 9;
+            const tagFp = Math.max(6, Math.round((W < 900 ? 8 : 9) * Math.max(0.78, cardScale)));
             const tagW = measureWishTagWidth(tagFp);
             const tagH = Math.ceil(tagFp * 1.75);
             const cardPads = {
@@ -8033,7 +8046,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-12';
+        const APP_BUILD = '2026-11-29-13';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
