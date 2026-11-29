@@ -913,43 +913,61 @@
     <!--   넣은 곳: rooms/{roomId}.customTracks · 고른 곡이 커스텀이면 bgm: 'custom:{id}' -->
     <!-- ========================================================= -->
     <div id="music-modal" onclick="if (event.target === this) closeMusicModal()"
-        class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85">
-        <div class="w-full max-w-md glass-panel rounded-3xl p-5 space-y-3 border-2 border-sky-300/60 shadow-2xl max-h-[92vh] overflow-y-auto custom-scroll">
+        class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-950/85">
+        <div class="w-full max-w-md glass-panel rounded-3xl p-4 sm:p-5 space-y-3 border-2 border-sky-300/60 shadow-2xl max-h-[85dvh] overflow-y-auto custom-scroll">
             <div class="flex items-center justify-between">
                 <h3 class="font-jua text-xl text-sky-300">🎵 우리 반 음악</h3>
                 <button type="button" onclick="closeMusicModal()" class="px-3 py-1 rounded-xl bg-slate-800 text-slate-200 font-bold text-sm hover:bg-slate-700">✕</button>
             </div>
             <p class="text-[11px] text-slate-300 leading-relaxed">
-                넣은 곡은 <b class="text-sky-200">학생 화면에도 같이 들려요.</b> 최대 10곡까지 넣을 수 있어요.
+                넣은 곡은 <b class="text-sky-200">학생 화면에도 같이 들려요.</b> 최대 10곡 · 한 곡 5MB까지.
             </p>
 
-            <div id="custom-tracks-list" class="space-y-1.5 text-left"></div>
-            <p id="custom-tracks-empty" class="text-[11px] text-slate-400">아직 넣은 음악이 없어요.</p>
+            <!-- ① 음악 추가 — 모달을 열면 바로 보이도록 맨 위에 둡니다 -->
+            <div class="space-y-1.5 rounded-2xl border border-sky-400/50 bg-sky-950/40 p-3">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-sky-200">➕ 음악 추가</span>
+                    <span class="text-[10px] text-slate-400">mp3 · m4a · ogg · wav</span>
+                </div>
 
-            <div class="space-y-1.5 pt-2 border-t border-slate-700">
-                <label class="block text-xs font-bold text-slate-300 ml-1">곡 이름</label>
-                <input type="text" id="custom-track-title" maxlength="40" placeholder="예: 봄날의 왈츠" autocomplete="off"
+                <input type="text" id="custom-track-title" maxlength="40" placeholder="곡 이름 (예: 봄날의 왈츠)" autocomplete="off"
                     class="w-full px-3 py-2 rounded-xl bg-slate-950 text-white text-sm font-bold placeholder-slate-500 border border-slate-600 focus:border-sky-400 focus:outline-none">
 
-                <label class="block text-xs font-bold text-slate-300 ml-1 pt-0.5">오디오 주소 (mp3 · ogg · m4a 직접 링크)</label>
-                <input type="url" id="custom-track-url" placeholder="https://.../music.mp3" autocomplete="off"
+                <div class="flex items-center gap-1.5">
+                    <input type="file" id="custom-track-file" accept="audio/*,.mp3,.m4a,.aac,.ogg,.oga,.wav,.flac" class="hidden" onchange="handleCustomTrackFile(event)">
+                    <button type="button" id="custom-track-file-btn" onclick="document.getElementById('custom-track-file').click()"
+                        class="px-3 py-2 rounded-xl bg-sky-800 hover:bg-sky-700 text-sky-50 text-xs font-extrabold border border-sky-500/70 whitespace-nowrap active:scale-95 transition-all">
+                        📁 내 폰에서 음악 고르기
+                    </button>
+                    <span id="custom-track-file-name" class="text-[10px] text-slate-400 truncate">5MB까지 (노래 한 곡 OK)</span>
+                </div>
+
+                <input type="url" id="custom-track-url" placeholder="또는 인터넷 오디오 주소 https://.../music.mp3" autocomplete="off"
                     class="w-full px-3 py-2 rounded-xl bg-slate-950 text-white text-[11px] font-medium placeholder-slate-500 border border-slate-600 focus:border-sky-400 focus:outline-none">
 
-                <div class="flex items-center gap-1.5 pt-0.5">
-                    <input type="file" id="custom-track-file" accept="audio/*" class="hidden" onchange="handleCustomTrackFile(event)">
-                    <button type="button" onclick="document.getElementById('custom-track-file').click()"
-                        class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-bold border border-slate-600 whitespace-nowrap">
-                        📁 파일 넣기
-                    </button>
-                    <span id="custom-track-file-name" class="text-[10px] text-slate-400 truncate">500KB 이하 파일만 (더 크면 주소로 넣어 주세요)</span>
+                <div id="custom-track-progress-wrap" class="hidden space-y-1 pt-0.5">
+                    <div class="h-1.5 w-full rounded-full bg-slate-800 overflow-hidden">
+                        <div id="custom-track-progress-bar" class="h-full bg-sky-400 rounded-full transition-all" style="width:0%"></div>
+                    </div>
+                    <p id="custom-track-progress-text" class="text-[10px] font-bold text-sky-200"></p>
                 </div>
 
                 <p id="custom-track-note" class="text-[10px] text-slate-400 leading-relaxed"></p>
 
-                <button type="button" onclick="addCustomTrackFromInputs()"
-                    class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-extrabold text-sm shadow active:scale-95 transition-all">
+                <button type="button" id="custom-track-add-btn" onclick="addCustomTrackFromInputs()"
+                    class="w-full py-2.5 rounded-xl bg-sky-500 hover:bg-sky-400 disabled:opacity-60 disabled:cursor-wait text-slate-950 font-extrabold text-sm shadow active:scale-95 transition-all">
                     ➕ 목록에 넣기
                 </button>
+            </div>
+
+            <!-- ② 이미 넣은 음악 — 추가 영역 아래에 둡니다 -->
+            <div class="space-y-1.5 pt-2 border-t border-slate-700">
+                <div class="flex items-center justify-between gap-2">
+                    <span class="text-xs font-extrabold text-slate-200">🎧 넣은 음악</span>
+                    <span id="custom-tracks-count" class="text-[10px] text-slate-400">0 / 10곡</span>
+                </div>
+                <div id="custom-tracks-list" class="space-y-1.5 text-left"></div>
+                <p id="custom-tracks-empty" class="text-[11px] text-slate-400">아직 넣은 음악이 없어요.</p>
             </div>
 
             <button type="button" onclick="closeMusicModal()" class="w-full py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 text-white font-bold text-sm">닫기</button>
@@ -1720,7 +1738,7 @@
             }
         };
 
-        window.publishWishToCloud = async function(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, cardColor) {
+        window.publishWishToCloud = async function(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, cardColor, avatarInfo) {
             if (writesDisabled()) return false;
             if (!currentRoomId || !window.appState.isFirebaseReady || !db) {
                 reportCloudError('wish');
@@ -1748,6 +1766,8 @@
                     authorUid: authorUid,
                     text: String(text || ''),          // 글자 수 제한 없음
                     cardColor,
+                    // 카드에 누가 쓴 소원인지 작은 캐릭터·이름표로 보여 주려고 함께 저장한다
+                    avatarInfo: avatarInfo || null,
                     slotSeed: Math.random(),
                     createdAt: now
                 });
@@ -1811,6 +1831,137 @@
         async function wipeWishCollection(name) {
             return wipeRoomCollection(currentRoomId, name, 4);
         }
+
+        // =========================================================
+        // 우리 반 음악 파일(최대 5MB) — 방 문서에는 정보만, 실제 소리는 조각으로
+        //   artifacts/{appId}/public/data/rooms/{roomId}/audio_chunks/{trackId}_{index}
+        //   · 예전에는 방 문서(1MB 한도)에 data: 주소로 넣어서, 500KB가 넘으면 잘려 재생이 안 됐다
+        //   · 384KB(원본)씩 나눠 base64(약 512KB)로 저장하고, 재생할 때 순서대로 받아 이어 붙인다
+        // =========================================================
+        const AUDIO_CHUNK_COLLECTION = 'audio_chunks';
+        const AUDIO_CHUNK_RAW_BYTES = 384 * 1024;
+        const AUDIO_CHUNK_DOC_MAX_CHARS = 700000;   // 규칙과 같은 상한
+        const AUDIO_CHUNK_MAX_READ = 30;
+
+        function audioChunkDocId(trackId, index) {
+            return String(trackId) + '_' + String(index).padStart(3, '0');
+        }
+
+        function audioChunkRef(roomId, trackId, index) {
+            return doc(db, ...ROOT_PATH, 'rooms', roomId, AUDIO_CHUNK_COLLECTION, audioChunkDocId(trackId, index));
+        }
+
+        // ArrayBuffer 조각 → base64 (한 번에 apply하지 않고 나눠서 바꾼다: 긴 파일에서 스택 넘침 방지)
+        function bytesToBase64(buf) {
+            const bytes = new Uint8Array(buf);
+            let s = '';
+            const step = 0x8000;
+            for (let i = 0; i < bytes.length; i += step) {
+                s += String.fromCharCode.apply(null, bytes.subarray(i, i + step));
+            }
+            return btoa(s);
+        }
+
+        function base64ToBytes(b64) {
+            const bin = atob(String(b64 || ''));
+            const out = new Uint8Array(bin.length);
+            for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+            return out;
+        }
+
+        // 음악 파일을 384KB씩 나눠 저장한다 (4조각씩 묶어 보내 모바일 회선에서도 끊기지 않게)
+        async function saveAudioChunks(roomId, trackId, arrayBuffer, onProgress) {
+            if (writesDisabled()) return { ok: false, error: 'offline' };
+            if (!roomId || !db || !window.appState.isFirebaseReady || !auth || !auth.currentUser) {
+                return { ok: false, error: 'offline' };
+            }
+            const total = Math.max(1, Math.ceil(arrayBuffer.byteLength / AUDIO_CHUNK_RAW_BYTES));
+            if (total > AUDIO_CHUNK_MAX_READ) return { ok: false, error: 'too-many-chunks' };
+            let written = 0;
+            for (let start = 0; start < total; start += 4) {
+                const batch = writeBatch(db);
+                const end = Math.min(total, start + 4);
+                for (let idx = start; idx < end; idx++) {
+                    const from = idx * AUDIO_CHUNK_RAW_BYTES;
+                    const slice = arrayBuffer.slice(from, Math.min(arrayBuffer.byteLength, from + AUDIO_CHUNK_RAW_BYTES));
+                    const b64 = bytesToBase64(slice);
+                    if (b64.length > AUDIO_CHUNK_DOC_MAX_CHARS) return { ok: false, error: 'chunk-too-big' };
+                    batch.set(audioChunkRef(roomId, trackId, idx), {
+                        trackId: String(trackId),
+                        index: idx,
+                        size: slice.byteLength,
+                        data: b64
+                    });
+                }
+                await batch.commit();
+                written = end;
+                if (typeof onProgress === 'function') {
+                    try { onProgress(written, total); } catch (e) {}
+                }
+            }
+            return { ok: true, chunkCount: total };
+        }
+
+        // 저장된 조각을 순서대로 받아 하나의 Uint8Array로 돌려준다
+        async function readAudioChunks(roomId, track) {
+            const count = Math.max(0, Math.min(AUDIO_CHUNK_MAX_READ, Math.round(Number(track && track.chunkCount) || 0)));
+            if (!roomId || !db || !count || !track || !track.id) return { ok: false, error: 'empty' };
+            const parts = new Array(count);
+            try {
+                // 4개씩 함께 받아 기다리는 시간을 줄인다
+                for (let start = 0; start < count; start += 4) {
+                    const jobs = [];
+                    const end = Math.min(count, start + 4);
+                    for (let idx = start; idx < end; idx++) {
+                        jobs.push(getDoc(audioChunkRef(roomId, track.id, idx)).then((snap) => {
+                            if (!snap.exists()) throw new Error('missing:' + idx);
+                            return { idx: idx, bytes: base64ToBytes(snap.data().data) };
+                        }));
+                    }
+                    const got = await Promise.all(jobs);
+                    got.forEach((g) => { parts[g.idx] = g.bytes; });
+                }
+            } catch (e) {
+                return { ok: false, error: errorCode(e) || 'read-failed' };
+            }
+            let total = 0;
+            for (let i = 0; i < count; i++) total += parts[i] ? parts[i].length : 0;
+            if (!total) return { ok: false, error: 'empty' };
+            const out = new Uint8Array(total);
+            let off = 0;
+            for (let i = 0; i < count; i++) {
+                if (!parts[i]) continue;
+                out.set(parts[i], off);
+                off += parts[i].length;
+            }
+            return { ok: true, bytes: out };
+        }
+
+        // 곡을 지우거나 저장이 실패했을 때 남은 조각을 지운다 (없는 문서를 지워도 오류가 나지 않는다)
+        async function deleteAudioChunks(roomId, trackId, chunkCount) {
+            if (writesDisabled()) return { ok: false, error: 'offline' };
+            if (!roomId || !db || !trackId) return { ok: false, error: 'empty' };
+            const count = Math.max(1, Math.min(AUDIO_CHUNK_MAX_READ, Math.round(Number(chunkCount) || 0) || 1));
+            try {
+                for (let start = 0; start < count; start += 20) {
+                    const batch = writeBatch(db);
+                    const end = Math.min(count, start + 20);
+                    for (let idx = start; idx < end; idx++) batch.delete(audioChunkRef(roomId, trackId, idx));
+                    await batch.commit();
+                }
+                return { ok: true };
+            } catch (e) {
+                return { ok: false, error: errorCode(e) };
+            }
+        }
+
+        // 화면(바깥 스크립트)에서 쓰는 열쇠
+        window.audioCloud = {
+            saveChunks: saveAudioChunks,
+            readChunks: readAudioChunks,
+            deleteChunks: deleteAudioChunks,
+            chunkRawBytes: AUDIO_CHUNK_RAW_BYTES
+        };
 
         window.reloadTreeWishesFromServer = async function() {
             if (!currentRoomId || !db) return;
@@ -1877,7 +2028,7 @@
         // -------------------------------------------------------------
         // 지우는 순서: 덜 중요한 기록부터. 중간에 권한·연결 문제로 실패하면
         //   가장 중요한 나무 소원 카드(tree_wishes)는 그대로 남아 있게 된다.
-        const ROOM_SUBCOLLECTION_NAMES = ['players', 'chats', 'wishes', 'tree_wishes'];
+        const ROOM_SUBCOLLECTION_NAMES = ['audio_chunks', 'players', 'chats', 'wishes', 'tree_wishes'];
 
         async function deleteRoom(roomId) {
             if (writesDisabled()) return { ok: false, reason: 'solo', deleted: {}, remaining: {} };
@@ -1890,13 +2041,16 @@
             for (const name of ROOM_SUBCOLLECTION_NAMES) {
                 deleted[name] = 0;
                 remaining[name] = 0;
+                // 우리 반 음악 조각(audio_chunks)은 없어도 수업 삭제가 반드시 끝나야 한다.
+                //  · 아직 새 규칙을 안 올렸거나 읽기가 막혀도 다른 기록 삭제를 막지 않게 건너뛴다
+                const optional = (name === 'audio_chunks');
                 try {
                     const r = await wipeRoomCollection(roomId, name, 20);   // 큰 반(200건+)도 지우도록 넉넉하게
                     deleted[name] = r.deleted;
                     remaining[name] = r.remaining;
-                    if (r.remaining > 0 && !error) error = 'remaining:' + name;
+                    if (r.remaining > 0 && !error && !optional) error = 'remaining:' + name;
                 } catch (e) {
-                    if (!error) error = errorCode(e);
+                    if (!error && !optional) error = errorCode(e);
                 }
             }
             if (error) {
@@ -1985,13 +2139,19 @@
         // 안쪽이면 그대로 걷고 바깥(호수·바위·건물)을 누르면 가장 가까운 구역 경계로 붙여 준다.
         const THEME_LAYOUT_CONFIG = {
             christmas: {
-                focusX: 0.52, // 중앙 거대 크리스마스 트리
+                focusX: 0.585, // 오른쪽으로 치우쳐 선 거대 크리스마스 트리(중심 0.585)가 세로 화면 가운데 오도록
                 walkZones: [
                     // 눈 덮인 광장: 선물 단상 앞에서 앞쪽 광장 끝까지 (앞으로 갈수록 넓어지는 사다리꼴)
                     [[0.270, 0.740], [0.833, 0.740], [0.900, 0.958], [0.100, 0.958], [0.262, 0.900]]
                 ],
                 treeZones: [
-                    { cx: 0.50, cy: 0.42, rx: 0.14, ry: 0.22 } // 중앙 거대 크리스마스 트리
+                    // 배경 사진 속 실제 트리 윤곽을 따른다 (사진을 직접 재어 확인):
+                    //   별 바로 아래(y 0.15)는 좀고 아랫단(y 0.56)으로 갈수록 넓어지는 원뿔
+                    //   shape:'cone'이면 이 원뿔 안쪽에만 소원 카드를 단다 (예전 타원은 왼쪽 밤하늘에 카드가 달렸다)
+                    { cx: 0.585, cy: 0.355, rx: 0.15, ry: 0.205, shape: 'cone',
+                      topY: 0.150, bottomY: 0.565, topHalf: 0.050, bottomHalf: 0.185,
+                      // 세로 휴대폰에서도 카드가 화면 밖으로 나가지 않게 가운데 이 폭까지만 쓴다
+                      phoneSafeHalf: 0.128 }
                 ]
             },
             rapunzel: {
@@ -2211,17 +2371,36 @@
         }
 
         // ── 우리 반 음악(강사가 직접 넣은 곡) ──
-        //   rooms/{roomId}.customTracks = [{ id, title, url }]  (최대 10곡)
-        //   고른 곡이 커스텀이면 bgm = 'custom:{id}', bgmCustomUrl = 그 주소
+        //   rooms/{roomId}.customTracks = [{ id, title, url }] 또는 파일 곡 [{ id, title, kind:'chunked', chunkCount, mimeType, size }]
+        //   고른 곡이 커스텀이면 bgm = 'custom:{id}', bgmCustomUrl = 그 주소(파일 곡이면 null)
+        const AUDIO_CHUNK_MAX_COUNT = 30;   // 5MB ÷ 384KB ≈ 14조각 → 여유를 두고 30
         function normalizeCustomTracks(list) {
             if (!Array.isArray(list)) return [];
             const out = [];
             list.forEach((t) => {
                 if (!t || typeof t !== 'object') return;
                 const id = String(t.id || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 40);
-                const url = String(t.url || '').trim().slice(0, 700000);
-                if (!id || !url) return;
-                out.push({ id: id, title: String(t.title || '우리 반 음악').slice(0, 40), url: url });
+                if (!id) return;
+                const title = String(t.title || '우리 반 음악').slice(0, 40);
+                // 파일로 넣은 곡: 실제 소리는 audio_chunks에 있고 여기에는 정보만 있다
+                if (t.kind === 'chunked') {
+                    const chunkCount = Math.round(Number(t.chunkCount) || 0);
+                    if (chunkCount < 1 || chunkCount > AUDIO_CHUNK_MAX_COUNT) return;
+                    out.push({
+                        id: id,
+                        title: title,
+                        kind: 'chunked',
+                        chunkCount: chunkCount,
+                        mimeType: String(t.mimeType || 'audio/mpeg').slice(0, 60),
+                        size: Math.max(0, Math.round(Number(t.size) || 0))
+                    });
+                    return;
+                }
+                const url = String(t.url || '').trim();
+                if (!url) return;
+                // 예전 방식(500KB 이하 data: 주소)은 방 문서 한도(1MB)를 넘으면 잘려서 재생되지 않는다
+                if (url.length > 700000) return;
+                out.push({ id: id, title: title, url: url });
             });
             return out.slice(0, 10);
         }
@@ -2238,10 +2417,12 @@
         window.getCustomTrack = getCustomTrack;
 
         // bgm 값이 'custom:{id}'면 그 곡의 실제 주소를 돌려준다 (아니면 기본 음악 파일)
+        //   · 파일로 넣은 곡은 여기서 주소를 만들지 않는다(서버 조각을 받아 Blob 주소를 만드는 별도 길이 있다)
         function resolveBgmSrc(trackKey) {
             const key = String(trackKey || '');
             if (key.indexOf('custom:') === 0) {
                 const t = getCustomTrack(key.slice(7));
+                if (t && isChunkedTrack(t)) return audioChunkUrlCache.get(t.id) || '';
                 if (t && t.url) return t.url;
                 return window.appState.bgmCustomUrl || '';
             }
@@ -2268,7 +2449,8 @@
             if (Array.isArray(cfg.customTracks)) {
                 const next = normalizeCustomTracks(cfg.customTracks);
                 const prev = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
-                const sig = (l) => l.map((t) => t.id + '|' + t.title + '|' + t.url.length).join('§');
+                const sig = (l) => l.map((t) => t.id + '|' + t.title + '|'
+                    + (t.kind === 'chunked' ? 'c' + t.chunkCount + '|' + (t.size || 0) : 'u' + String(t.url || '').length)).join('§');
                 if (sig(next) !== sig(prev)) window.appState.customTracks = next;
             } else if (!Array.isArray(window.appState.customTracks)) {
                 window.appState.customTracks = [];
@@ -3365,6 +3547,12 @@
         let bgmHiddenPaused = false; // 홈 버튼·앱 전환으로 잠시 멈춰 둔 상태인지
         let bgmPendingTrack = null;  // 가려진 동안 도착한 곡 (돌아오면 이 곡으로 재생)
 
+        // 우리 반 음악을 파일로 넣은 곡(청크 저장)은 받은 조각을 이어 붙여 Blob 주소로 만든다.
+        //   · 곡 하나에 한 번만 만들고 Map에 보관한다 (다시 틀 때 서버에서 또 받지 않게)
+        //   · ArrayBuffer를 data: 주소로 바꿔 <audio>에 넣으면 잘리거나 재생이 안 되는 기기가 있어 Blob을 쓴다
+        const audioChunkUrlCache = new Map();   // trackId → blob: 주소
+        const audioChunkLoading = new Map();    // trackId → 받는 중인 Promise (같은 곡 중복 요청 방지)
+
         try {
             bgmUserMuted = localStorage.getItem('wish-bgm-muted') === '1';
         } catch (e) {}
@@ -3510,6 +3698,32 @@
             bgmNeedsGesture = false;
             updateBgmIconUI();
 
+            // 파일로 넣은 곡(서버에 조각으로 저장된 곡)은 조각을 받아 이어 붙인 뒤 재생한다
+            const chunkTrack = isCustom ? getCustomTrack(String(trackKey).slice(7)) : null;
+            if (isCustom && chunkTrack && typeof isChunkedTrack === 'function' && isChunkedTrack(chunkTrack)) {
+                const readyUrl = audioChunkUrlCache.get(chunkTrack.id);
+                if (readyUrl) {
+                    startBgmAudio(readyUrl, mySession, trackKey, true);
+                    return;
+                }
+                if (typeof showToast === 'function') {
+                    showToast('🎵 「' + (chunkTrack.title || '우리 반 음악') + '」 준비 중...', 2000);
+                }
+                loadChunkedTrackUrl(chunkTrack).then((url) => {
+                    if (bgmSessionId !== mySession || !isBgmPlaying) return;
+                    startBgmAudio(url, mySession, trackKey, true);
+                }).catch(() => {
+                    if (bgmSessionId !== mySession || !isBgmPlaying) return;
+                    isBgmPlaying = false;
+                    bgmUsingSynth = false;
+                    updateBgmIconUI();
+                    if (typeof showToast === 'function') {
+                        showToast('🎵 음악 파일을 받지 못했어요. 잠시 뒤 다시 눌러 주세요.', 6000);
+                    }
+                });
+                return;
+            }
+
             const srcUrl = resolveBgmSrc(trackKey);
             if (!srcUrl) {
                 // 곡 정보를 찾지 못함(강사가 지운 곡 등) → 다른 곡을 대신 틀지 않고 조용히 멈춘다
@@ -3521,6 +3735,11 @@
                 }
                 return;
             }
+            startBgmAudio(srcUrl, mySession, trackKey, isCustom);
+        }
+
+        // 실제 소리(<audio>)를 틀어 주는 부분 — 주소(data:/https:/blob:)만 바꿔 여러 번 쓴다
+        function startBgmAudio(srcUrl, mySession, trackKey, isCustom) {
             try {
                 bgmAudioEl = new Audio(srcUrl);
                 bgmAudioEl.loop = true;
@@ -3584,6 +3803,33 @@
                 startFallbackSynthBgm(trackKey, mySession);
             }
         }
+
+        // 파일로 넣은 곡: 서버(audio_chunks)에서 조각을 받아 하나로 잇고 Blob 주소를 만든다.
+        //   · 한 번 만든 주소는 audioChunkUrlCache에 두고 다시 쓴다
+        //   · 여러 곳에서 동시에 부르면 같은 요청을 함께 기다린다 (조각을 두 번 받지 않게)
+        function loadChunkedTrackUrl(track) {
+            const key = String(track.id);
+            const cached = audioChunkUrlCache.get(key);
+            if (cached) return Promise.resolve(cached);
+            const running = audioChunkLoading.get(key);
+            if (running) return running;
+            const roomId = window.appState.roomId;
+            const p = (async () => {
+                if (!roomId || roomId === 'local' || !window.audioCloud || typeof window.audioCloud.readChunks !== 'function') {
+                    throw new Error('audio-cloud-not-ready');
+                }
+                const res = await window.audioCloud.readChunks(roomId, track);
+                if (!res || !res.ok || !res.bytes) throw new Error((res && res.error) || 'read-failed');
+                const blob = new Blob([res.bytes], { type: track.mimeType || 'audio/mpeg' });
+                const url = URL.createObjectURL(blob);
+                audioChunkUrlCache.set(key, url);
+                return url;
+            })();
+            audioChunkLoading.set(key, p);
+            p.then(() => audioChunkLoading.delete(key), () => audioChunkLoading.delete(key));
+            return p;
+        }
+        window.loadChunkedTrackUrl = loadChunkedTrackUrl;
 
         // 광장에 입장한 순간 배경음악을 시작한다.
         // (입장 버튼 클릭 = 사용자 터치이므로 모바일 브라우저의 자동재생 차단에도 걸리지 않는다)
@@ -3835,7 +4081,7 @@
             const isCustom = String(newBgm || '').indexOf('custom:') === 0;
             if (isCustom) {
                 const t = getCustomTrack(String(newBgm).slice(7));
-                const nextUrl = t ? t.url : (window.appState.bgmCustomUrl || null);
+                const nextUrl = (t && t.url) ? t.url : (window.appState.bgmCustomUrl || null);
                 // 파일(data:)로 넣은 곡은 목록(customTracks)에만 둔다 — 같은 음악을 두 번 저장하면 방 문서가 1MB를 넘는다
                 window.appState.bgmCustomUrl = (nextUrl && nextUrl.indexOf('data:') !== 0) ? nextUrl : null;
             }
@@ -4731,6 +4977,100 @@
             ctx.fillRect(0, 0, W, H);
         }
 
+        // =========================================================
+        // 소원 카드를 나무 안쪽에 고르게 달기
+        //   · 카드마다 저불일치(Halton) 수열로 높이·좌우를 정해 한쪽으로 몰리지 않게 퍼뜨린다
+        //   · 서로 너무 붙으면 조금씩 밀어내 겹치지 않게 하고, 마지막에 나무(원뿔) 안으로 다시 붙인다
+        //   · 같은 화면·같은 개수면 항상 같은 자리가 나온다 (매 프레임 흔들리지 않게 결과를 기억해 둔다)
+        // =========================================================
+        const treeCardLayoutCache = { key: '', spots: [] };
+
+        function halton(index, base) {
+            let f = 1, r = 0, i = index;
+            while (i > 0) {
+                f /= base;
+                r += f * (i % base);
+                i = Math.floor(i / base);
+            }
+            return r;
+        }
+
+        // 나무 구역의 높이 y에서 원뿔 반폭 (0.150 아래 0.050 → 0.560에서 0.185)
+        function coneHalfWidthAt(zone, y) {
+            const topY = typeof zone.topY === 'number' ? zone.topY : (zone.cy - zone.ry);
+            const bottomY = typeof zone.bottomY === 'number' ? zone.bottomY : (zone.cy + zone.ry);
+            const topHalf = typeof zone.topHalf === 'number' ? zone.topHalf : zone.rx * 0.35;
+            const bottomHalf = typeof zone.bottomHalf === 'number' ? zone.bottomHalf : zone.rx;
+            if (y <= topY) return topHalf;
+            if (y >= bottomY) return bottomHalf;
+            const t = (y - topY) / Math.max(0.0001, bottomY - topY);
+            return topHalf + (bottomHalf - topHalf) * t;
+        }
+
+        // 카드 한 장의 자리(비율 좌표) 목록 — 화면 크기에 맞춰 카드가 나무 밖으로 나가지 않게 계산한다
+        function computeTreeCardSpots(zone, count, rectW, rectH, cardW, cardH) {
+            const spots = [];
+            if (count <= 0) return spots;
+
+            // px 단위 여백을 배경 비율로 바꾼다 (카드 반폭 + 여유, 아래는 이름표 높이까지)
+            const padX = (cardW * 0.5 + 5) / Math.max(1, rectW);
+            const padTop = (cardH * 0.5 + 7) / Math.max(1, rectH);
+            const padBottom = (cardH * 0.5 + 13) / Math.max(1, rectH);
+            const minDx = (cardW + 5) / Math.max(1, rectW);
+            const minDy = (cardH + 13) / Math.max(1, rectH);
+
+            const isCone = zone.shape === 'cone';
+            const topY = isCone ? zone.topY : zone.cy - zone.ry;
+            const bottomY = isCone ? zone.bottomY : zone.cy + zone.ry;
+            const spanTop = topY + padTop;
+            const spanBottom = Math.max(spanTop + 0.01, bottomY - padBottom);
+            // 세로 휴대폰 화면에 보이는 폭(배경의 가운데 약 26%)을 넘으면 카드가 화면 밖으로 나간다.
+            //  · 그보다 넓은 자리는 화면 밖으로 밀리므로, 휴대폰에서도 다 보이는 폭까지만 쓴다
+            const phoneSafeHalf = typeof zone.phoneSafeHalf === 'number' ? zone.phoneSafeHalf : 1;
+
+            const halfWidthAt = (y) => Math.min(phoneSafeHalf, isCone ? coneHalfWidthAt(zone, y) : zone.rx * Math.sqrt(Math.max(0, 1 - Math.pow((y - zone.cy) / Math.max(0.0001, zone.ry), 2))));
+
+            for (let i = 0; i < count; i++) {
+                // 높이는 위에서 아래로 고르게, 좌우는 번갈아 퍼지게 (Halton 수열)
+                const v = count === 1 ? 0.45 : halton(i + 1, 2);
+                const h = halton(i + 1, 3);
+                const y = spanTop + (spanBottom - spanTop) * v;
+                const usable = Math.max(0.004, halfWidthAt(y) - padX);
+                spots.push({ x: zone.cx + (h * 2 - 1) * usable, y: y });
+            }
+
+            // 카드끼리 겹치면 조금씩 밀어낸다 (많아도 몇 번이면 자리가 잡힌다)
+            const clampTo = (p) => {
+                p.y = Math.max(spanTop, Math.min(spanBottom, p.y));
+                const usable = Math.max(0.004, halfWidthAt(p.y) - padX);
+                p.x = Math.max(zone.cx - usable, Math.min(zone.cx + usable, p.x));
+            };
+            for (let iter = 0; iter < 36; iter++) {
+                let moved = false;
+                for (let i = 0; i < spots.length; i++) {
+                    for (let j = i + 1; j < spots.length; j++) {
+                        const a = spots[i], b = spots[j];
+                        const dx = b.x - a.x, dy = b.y - a.y;
+                        const adx = Math.abs(dx), ady = Math.abs(dy);
+                        if (adx >= minDx || ady >= minDy) continue;
+                        moved = true;
+                        const ox = (minDx - adx) / 2, oy = (minDy - ady) / 2;
+                        if (ox / Math.max(1e-6, minDx) <= oy / Math.max(1e-6, minDy)) {
+                            const s = dx === 0 ? (i % 2 ? 1 : -1) : Math.sign(dx);
+                            a.x -= s * ox; b.x += s * ox;
+                        } else {
+                            const s = dy === 0 ? (i % 2 ? 1 : -1) : Math.sign(dy);
+                            a.y -= s * oy; b.y += s * oy;
+                        }
+                    }
+                }
+                spots.forEach(clampTo);
+                if (!moved) break;
+            }
+            spots.forEach(clampTo);
+            return spots;
+        }
+
         // 나무에 매달린 소원 카드는 모양·색이 늘 같으므로 색·크기별로 한 번만 그려 두고
         // 매 프레임 그림만 붙인다 (카드마다 shadowBlur를 걸면 GPU·CPU 부담이 매우 크다)
         const wishCardSpriteCache = {};
@@ -4828,6 +5168,99 @@
             c.textBaseline = 'middle';
             c.fillText(text, w / 2, h / 2 + 0.5);
             myWishTagCache[key] = cv;
+            return cv;
+        }
+
+        // =========================================================
+        // 다른 친구 소원 카드 아래에 다는 작은 작성자 이름표 (미니 캐릭터 + 이름)
+        //   · 카드가 커져 트리를 가리지 않도록 높이 14px 안쪽·이름 4글자까지로 작게 단다
+        //   · 직접 그린 캐릭터 그림이 아직 안 읽혔으면 이름표만 먼저 보이고, 그림이 오면 캐릭터가 붙는다
+        // =========================================================
+        const wishAuthorTagCache = {};
+        const wishAuthorImgCache = new Map();
+
+        function getWishAuthorImage(dataUrl) {
+            const key = String(dataUrl || '');
+            if (!key) return null;
+            let img = wishAuthorImgCache.get(key);
+            if (!img) {
+                img = new Image();
+                img.src = key;
+                wishAuthorImgCache.set(key, img);
+            }
+            return img;
+        }
+
+        // 이 소원을 쓴 친구의 캐릭터 정보: 소원에 같이 저장된 정보 → 접속 중인 참가자(uid) → 이름 순으로 찾는다
+        function getWishAuthorAvatarInfo(wish) {
+            if (!wish) return null;
+            const info = wish.avatarInfo;
+            if (info && (info.customMode || info.preset)) {
+                return { customMode: info.customMode || 'preset', preset: info.preset || null, customDataUrl: info.customDataUrl || null };
+            }
+            const players = window.remotePlayers || {};
+            const uid = wish.authorUid;
+            if (uid && players[uid]) {
+                const rp = players[uid];
+                return { customMode: rp.customMode || 'preset', preset: rp.preset || null, customDataUrl: rp.customDataUrl || null };
+            }
+            if (wish.author) {
+                const found = Object.values(players).find((p) => p && p.name && p.name === wish.author);
+                if (found) return { customMode: found.customMode || 'preset', preset: found.preset || null, customDataUrl: found.customDataUrl || null };
+            }
+            return null;
+        }
+
+        function getWishAuthorTagSprite(wish, fontPx) {
+            const fp = Math.max(7, Math.round(fontPx || 9));
+            const name = Array.from(String((wish && wish.author) || '친구')).slice(0, 4).join('');
+            const info = getWishAuthorAvatarInfo(wish);
+            const drawMode = !!(info && info.customMode === 'draw');
+            const preset = (!drawMode && info && info.preset) ? info.preset : null;
+            const img = drawMode ? getWishAuthorImage(info && info.customDataUrl) : null;
+            const imgReady = !!(img && img.complete && img.naturalWidth > 0);
+            const hasAvatar = !!(preset || imgReady);
+            const presetKey = preset ? [preset.model, preset.face, preset.hat, preset.color].join(',') : '';
+            const cacheKey = [name, fp, presetKey, imgReady ? 'img' : (drawMode ? 'wait' : 'none')].join('|');
+            if (wishAuthorTagCache[cacheKey]) return wishAuthorTagCache[cacheKey];
+
+            const meas = document.createElement('canvas').getContext('2d');
+            const font = `bold ${fp}px "Noto Sans KR", sans-serif`;
+            meas.font = font;
+            const textW = Math.ceil(meas.measureText(name).width);
+            const avatarH = Math.ceil(fp * 1.6);
+            const padX = 3;
+            const avatarW = hasAvatar ? Math.ceil(avatarH * 0.85) : 0;
+            const w = Math.ceil(textW + padX * 2 + (avatarW ? avatarW + 2 : 0));
+            const h = Math.ceil(fp * 1.75);
+            const cv = document.createElement('canvas');
+            cv.width = w;
+            cv.height = h;
+            const c = cv.getContext('2d');
+            c.fillStyle = 'rgba(9, 14, 28, 0.72)';
+            c.strokeStyle = 'rgba(255, 255, 255, 0.38)';
+            c.lineWidth = 1;
+            c.beginPath();
+            c.roundRect(0.5, 0.5, w - 1, h - 1, h / 2);
+            c.fill();
+            c.stroke();
+            if (hasAvatar) {
+                if (imgReady) {
+                    const dh = h - 3;
+                    const dw = Math.max(4, dh * (img.naturalWidth / Math.max(1, img.naturalHeight)));
+                    c.drawImage(img, padX + (avatarW - dw) / 2, h - 1.5 - dh, dw, dh);
+                } else if (preset) {
+                    // 기본 캐릭터는 약 110단위 높이 → 이름표 높이에 맞춰 줄여 그린다
+                    drawPresetCharacterOnContext(c, preset, padX + avatarW / 2, h - 1.5, (h - 3) / 110, 0, { moveAmount: 0, time: 0, seed: 0 });
+                }
+            }
+            c.font = font;
+            c.fillStyle = '#ffffff';
+            c.textAlign = 'left';
+            c.textBaseline = 'middle';
+            c.fillText(name, padX + (avatarW ? avatarW + 2 : 0), h / 2 + 0.5);
+            // 직접 그린 그림이 아직 안 읽혔으면 캐시하지 않는다 (다음 프레임에 캐릭터까지 그려 다시 만든다)
+            if (!(drawMode && !imgReady)) wishAuthorTagCache[cacheKey] = cv;
             return cv;
         }
 
@@ -5257,6 +5690,45 @@
                     }
                 });
 
+                // PC(마우스)에서는 소원 카드에 마우스만 올려도 누가 쓴 소원인지 이름과 소원 내용이 바로 보이게 한다
+                //  · 휴대폰(터치)은 기존처럼 카드를 톡 누를 때 말풍선이 뜨고, 여기서는 마우스만 처리한다
+                let hoverWishKey = '';
+                let hoverWishTimer = null;
+                world2DCanvas.addEventListener('pointermove', (e) => {
+                    if (!isInWorldView()) return;
+                    if (e.pointerType && e.pointerType !== 'mouse') return;
+                    if (panDrag) return;
+                    const rect = world2DCanvas.getBoundingClientRect();
+                    const px = e.clientX - rect.left;
+                    const py = e.clientY - rect.top;
+                    let hit = null;
+                    for (let i = renderedTreeCardHitboxes.length - 1; i >= 0; i--) {
+                        const hb = renderedTreeCardHitboxes[i];
+                        if (Math.abs(px - hb.cx) <= hb.w * 0.8 && Math.abs(py - hb.cy) <= hb.h * 0.85) { hit = hb; break; }
+                    }
+                    const key = hit ? String(hit.wish.wishId || hit.wish.docId || hit.wish.createdAt || 'x') : '';
+                    if (key === hoverWishKey) return;
+                    hoverWishKey = key;
+                    if (hoverWishTimer) { clearTimeout(hoverWishTimer); hoverWishTimer = null; }
+                    if (!hit) {
+                        if (typeof hideWishTooltip === 'function') hideWishTooltip();
+                        return;
+                    }
+                    const atX = e.clientX;
+                    const atY = e.clientY;
+                    hoverWishTimer = setTimeout(() => {
+                        hoverWishTimer = null;
+                        if (hoverWishKey !== key) return;
+                        if (typeof showWishTooltipAtScreen === 'function') showWishTooltipAtScreen(hit.wish, atX, atY);
+                    }, 110);
+                });
+                world2DCanvas.addEventListener('pointerleave', () => {
+                    // 마우스가 캔버스 밖(말풍선의 ✕ 버튼 등)으로 나가도 말풍선을 바로 닫지 않는다
+                    // (닫아 버리면 PC에서 소원 삭제 버튼을 누를 수 없다) — 말풍선은 자기 시간이 되면 사라진다
+                    hoverWishKey = '';
+                    if (hoverWishTimer) { clearTimeout(hoverWishTimer); hoverWishTimer = null; }
+                });
+
                 const end2DPointer = (e) => {
                     if (!panDrag || (e && e.pointerId !== panDrag.id)) return;
                     const drag = panDrag;
@@ -5314,30 +5786,41 @@
                 drawFallbackVectorScene(ctx, W, H, theme);
             }
 
-            // 2. 각 테마의 나무 위치에 파스텔 무지개 소원 카드 매달기
+            // 2. 각 테마의 나무(크리스마스는 실제 트리 원뿔) 안쪽에만 파스텔 무지개 소원 카드 매달기
             renderedTreeCardHitboxes = [];
             const wishes = window.treeWishes || [];
             const zones = cfg.treeZones || [{ cx: 0.5, cy: 0.4, rx: 0.16, ry: 0.2 }];
+            const cardW = W < 900 ? 15 : 19;
+            const cardH = W < 900 ? 21 : 26;
+
+            // 화면 크기·소원 개수가 그대로면 앞서 계산한 자리를 그대로 쓴다 (매 프레임 다시 계산하지 않게)
+            const layoutKey = [theme, wishes.length, Math.round(bgRect.dw), Math.round(bgRect.dh), cardW].join('|');
+            if (treeCardLayoutCache.key !== layoutKey) {
+                treeCardLayoutCache.spots = zones.map((z, zi) => {
+                    const inZone = wishes.filter((w, idx) => idx % zones.length === zi).length;
+                    return computeTreeCardSpots(z, inZone, bgRect.dw, bgRect.dh, cardW, cardH);
+                });
+                treeCardLayoutCache.key = layoutKey;
+            }
+            const layoutSpots = treeCardLayoutCache.spots || [];
+            const zoneCursor = zones.map(() => 0);
 
             wishes.forEach((w, idx) => {
-                const zone = zones[idx % zones.length];
-                // 황금각 나선 분포로 나무 가지 위에 자연스럽게 겹치지 않게 배치
-                const goldenAngle = idx * 2.39996;
-                const radRatio = Math.min(0.95, 0.22 + Math.sqrt((idx % 28) / 28) * 0.72);
-                const nx = zone.cx + Math.cos(goldenAngle) * zone.rx * radRatio;
-                const ny = zone.cy + Math.sin(goldenAngle) * zone.ry * radRatio;
+                const zi = idx % zones.length;
+                const zone = zones[zi];
+                const spotsInZone = layoutSpots[zi] || [];
+                const spot = spotsInZone[zoneCursor[zi]++] || { x: zone.cx, y: zone.cy };
 
-                const sway = Math.sin(now * 0.0024 + idx * 0.9) * 3;
+                const sway = Math.sin(now * 0.0024 + idx * 0.9) * 2.2;
                 // 소원 카드는 화면이 아니고 배경 이미지 기준 좌표에 매달아, 화면 비율이 달라져도 나무 가지에 붙어 있게 한다
-                const cx = bgRect.dx + nx * bgRect.dw + sway;
-                const cy = bgRect.dy + ny * bgRect.dh;
-                const cardW = W < 900 ? 15 : 19;
-                const cardH = W < 900 ? 21 : 26;
+                const cx = bgRect.dx + spot.x * bgRect.dw + sway;
+                const cy = bgRect.dy + spot.y * bgRect.dh;
                 const palette = (w.cardColor && w.cardColor.bg) ? w.cardColor : PASTEL_RAINBOW[idx % PASTEL_RAINBOW.length];
+                const myMine = !!(w.authorUid && window.appState.userId && w.authorUid === window.appState.userId);
 
                 ctx.save();
                 ctx.translate(cx, cy);
-                ctx.rotate(Math.sin(now * 0.002 + idx) * 0.07);
+                ctx.rotate(Math.sin(now * 0.002 + idx) * 0.05);
 
                 // 카드 고리 실
                 ctx.strokeStyle = '#fef08a';
@@ -5351,23 +5834,27 @@
                 const cardSprite = getWishCardSprite(palette, cardW, cardH);
                 ctx.drawImage(cardSprite, -cardSprite.width / 2, -cardSprite.height / 2);
 
-                // 내가 쓴 소원: 노란 테두리 + 내 캐릭터 + '내 소원' 이름표로 한눈에 알아보게 한다
-                const myMine = !!(w.authorUid && window.appState.userId && w.authorUid === window.appState.userId);
                 if (myMine) {
+                    // 내 소원: 노란 테두리 + 내 캐릭터 + '내 소원' 이름표로 한눈에 알아보게 한다
                     const pulse = 0.55 + 0.3 * Math.sin(now * 0.004 + idx);
                     ctx.strokeStyle = `rgba(253, 224, 71, ${pulse.toFixed(3)})`;
                     ctx.lineWidth = 2;
                     ctx.beginPath();
                     ctx.roundRect(-cardW / 2 - 1.5, -cardH / 2 - 1.5, cardW + 3, cardH + 3, 5);
                     ctx.stroke();
-                    const miniChar = getMyWishAvatarCanvas(W < 900 ? 23 : 27);
+                    const miniChar = getMyWishAvatarCanvas(W < 900 ? 21 : 24);
                     if (miniChar) ctx.drawImage(miniChar, cardW / 2 + 1, cardH / 2 - miniChar.height + 3);
-                    const mineTag = getMyWishTagSprite(W < 900 ? 9 : 10);
+                    const mineTag = getMyWishTagSprite(W < 900 ? 8 : 9);
                     if (mineTag) ctx.drawImage(mineTag, -mineTag.width / 2, cardH / 2 + 3);
+                } else {
+                    // 다른 친구 소원: 카드 아래에 작은 캐릭터 + 이름표 (카드를 크게 키우지 않는다)
+                    const authorTag = getWishAuthorTagSprite(w, W < 900 ? 8 : 9);
+                    if (authorTag) ctx.drawImage(authorTag, -authorTag.width / 2, cardH / 2 + 2);
                 }
                 ctx.restore();
 
-                renderedTreeCardHitboxes.push({ wish: w, cx, cy, w: cardW, h: cardH });
+                // 마우스를 올렸을 때 카드+이름표까지 한 덩어리로 잡히도록 영역을 조금 넉넉히 둔다
+                renderedTreeCardHitboxes.push({ wish: w, cx, cy: cy + 3, w: cardW, h: cardH + 12 });
             });
 
             // 3. 원근감(Y좌표 기반 크기 조절)을 적용해 모든 캐릭터 Y정렬 렌더링
@@ -5891,6 +6378,12 @@
                 const swayAmp = 0.016 + Math.random() * 0.01;
                 const swayFreq = 1.2 + Math.random() * 0.6;
                 const cardColor = pickRandomPastel();
+                // 카드 아래에 내 캐릭터·이름표를 보여 주려고 캐릭터 정보도 함께 저장한다
+                const wishAvatarInfo = {
+                    customMode: window.appState.customMode,
+                    preset: { ...window.appState.preset },
+                    customDataUrl: window.appState.customMode === 'draw' ? window.appState.customDataUrl : null
+                };
 
                 spawnLantern(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, window.appState.userId || '');
                 window.treeWishes.push({
@@ -5899,10 +6392,11 @@
                     authorUid: window.appState.userId,
                     text,
                     cardColor,
+                    avatarInfo: wishAvatarInfo,
                     createdAt: Date.now()
                 });
                 if (typeof window.publishWishToCloud === 'function') {
-                    window.publishWishToCloud(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, cardColor);
+                    window.publishWishToCloud(wishId, author, text, startX, startY, driftDir, swayAmp, swayFreq, cardColor, wishAvatarInfo);
                 }
                 // 입력창은 보낸 뒤에도 접지 않는다 (화살표로 직접 접고 펼친다)
                 // 소원은 화면을 보는 게 중요하므로 키보드만 살짝 내린다
@@ -6288,8 +6782,65 @@
         //   고른 곡이 커스텀이면 bgm = 'custom:{id}', bgmCustomUrl = 그 주소
         // =========================================================
         const CUSTOM_TRACK_MAX = 10;
-        const CUSTOM_TRACK_FILE_MAX_BYTES = 500 * 1024;      // 500KB 이하 파일만 데이터 주소로 허용
-        const CUSTOM_TRACKS_DOC_BUDGET = 900000;             // 방 문서 1MB 한도 안쪽으로 여유를 둔다
+        const CUSTOM_TRACK_FILE_MAX_BYTES = 5 * 1024 * 1024;  // 5MB까지 (노래 한 곡은 보통 3~5MB)
+        const CUSTOM_TRACKS_DOC_BUDGET = 900000;             // 예전 방식(data: 주소) 곡에만 해당 — 방 문서 1MB 한도
+        const CUSTOM_TRACK_AUDIO_EXT_RE = /\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$/i;
+        const CUSTOM_TRACK_MIME_BY_EXT = {
+            mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac',
+            ogg: 'audio/ogg', oga: 'audio/ogg', opus: 'audio/ogg',
+            wav: 'audio/wav', flac: 'audio/flac'
+        };
+        let pendingTrackFile = null;   // 「내 폰에서 음악 고르기」로 고른 파일 (아직 목록에 넣기 전)
+
+        // 파일로 넣은 곡(서버에 조각으로 저장)과 주소로 넣은 곡을 구분한다
+        function isChunkedTrack(t) {
+            return !!(t && t.kind === 'chunked' && t.chunkCount > 0);
+        }
+        window.isChunkedTrack = isChunkedTrack;
+
+        function guessAudioMime(file) {
+            const name = String((file && file.name) || '');
+            const m = name.match(CUSTOM_TRACK_AUDIO_EXT_RE);
+            if (m && CUSTOM_TRACK_MIME_BY_EXT[m[1].toLowerCase()]) return CUSTOM_TRACK_MIME_BY_EXT[m[1].toLowerCase()];
+            const type = String((file && file.type) || '');
+            if (/^audio\//i.test(type)) return type;
+            return 'audio/mpeg';
+        }
+
+        function formatTrackSize(bytes) {
+            const n = Number(bytes) || 0;
+            if (n <= 0) return '';
+            if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(1) + 'MB';
+            return Math.max(1, Math.round(n / 1024)) + 'KB';
+        }
+
+        // 음악 모달의 진행률 막대 (저장 중 2/5 ...)
+        function setMusicProgress(percent, text) {
+            const wrap = document.getElementById('custom-track-progress-wrap');
+            const bar = document.getElementById('custom-track-progress-bar');
+            const label = document.getElementById('custom-track-progress-text');
+            if (!wrap || !bar || !label) return;
+            if (percent === null || percent === undefined) {
+                wrap.classList.add('hidden');
+                bar.style.width = '0%';
+                label.textContent = '';
+                return;
+            }
+            wrap.classList.remove('hidden');
+            bar.style.width = Math.max(0, Math.min(100, Math.round(percent))) + '%';
+            label.textContent = text || '';
+        }
+
+        function setMusicBusy(busy) {
+            const btn = document.getElementById('custom-track-add-btn');
+            const fileBtn = document.getElementById('custom-track-file-btn');
+            const titleEl = document.getElementById('custom-track-title');
+            const urlEl = document.getElementById('custom-track-url');
+            if (btn) { btn.disabled = !!busy; btn.textContent = busy ? '⏳ 저장하는 중...' : '➕ 목록에 넣기'; }
+            if (fileBtn) fileBtn.disabled = !!busy;
+            if (titleEl) titleEl.disabled = !!busy;
+            if (urlEl) urlEl.disabled = !!busy;
+        }
         const BGM_BUILTIN_OPTIONS = [
             { value: 'xmas', label: '🎵 크리스마스 음악' },
             { value: 'tangled', label: '🎵 라푼젤 음악' },
@@ -6327,6 +6878,7 @@
         function renderCustomTracksList() {
             const box = document.getElementById('custom-tracks-list');
             const empty = document.getElementById('custom-tracks-empty');
+            const countEl = document.getElementById('custom-tracks-count');
             if (!box) return;
             const tracks = Array.isArray(window.appState.customTracks) ? window.appState.customTracks : [];
             box.innerHTML = '';
@@ -6339,13 +6891,16 @@
                 const pick = document.createElement('button');
                 pick.type = 'button';
                 pick.className = 'flex-1 min-w-0 text-left';
+                pick.title = '눌러서 이 곡 틀기 (학생 화면에도 같이 들려요)';
                 pick.onclick = () => selectCustomTrack(t.id);
                 const title = document.createElement('div');
                 title.className = 'text-xs font-extrabold text-white truncate';
                 title.textContent = (playing ? '🔊 ' : '🎧 ') + (t.title || '우리 반 음악');
                 const sub = document.createElement('div');
                 sub.className = 'text-[10px] text-slate-400 truncate';
-                sub.textContent = t.url.indexOf('data:') === 0 ? '파일로 넣은 음악 (방 문서에 저장됨)' : t.url;
+                sub.textContent = isChunkedTrack(t)
+                    ? '파일로 넣은 음악 · ' + (formatTrackSize(t.size) || '5MB 이하')
+                    : (t.url.indexOf('data:') === 0 ? '예전 방식으로 넣은 파일 음악' : t.url);
                 pick.appendChild(title);
                 pick.appendChild(sub);
 
@@ -6361,6 +6916,7 @@
                 box.appendChild(row);
             });
             if (empty) empty.classList.toggle('hidden', tracks.length > 0);
+            if (countEl) countEl.textContent = tracks.length + ' / ' + CUSTOM_TRACK_MAX + '곡';
         }
         window.renderCustomTracksList = renderCustomTracksList;
 
@@ -6370,13 +6926,19 @@
                 return;
             }
             renderCustomTracksList();
+            setMusicBusy(false);
+            setMusicProgress(null);
             const note = document.getElementById('custom-track-note');
             if (note) {
-                note.textContent = '주소는 .mp3 / .ogg / .m4a 파일의 직접 링크를 넣어 주세요. (유튜브·구글 드라이브 공유 주소는 재생되지 않아요) 500KB 이하 파일은「📁 파일 넣기」로도 넣을 수 있어요.';
+                note.textContent = '내 폰에 있는 음악(mp3·m4a)을 5MB까지 그대로 넣을 수 있어요. 인터넷에 올려 둔 오디오 주소도 돼요(유튜브·구글 드라이브 공유 주소는 재생되지 않아요).';
                 note.className = 'text-[10px] text-slate-400 leading-relaxed';
             }
             const modal = document.getElementById('music-modal');
-            if (modal) modal.classList.remove('hidden');
+            if (modal) {
+                modal.classList.remove('hidden');
+                // 모달을 열면 「음악 추가」 칸이 바로 보이게 합니다 (목록이 길어도 위로 올려 둔다)
+                try { modal.querySelector('.glass-panel').scrollTop = 0; } catch (e) {}
+            }
         }
         window.openMusicModal = openMusicModal;
 
@@ -6403,6 +6965,7 @@
             return !!ok;
         }
 
+        // ── 곡 넣기: 내 폰 파일(최대 5MB) 또는 인터넷 오디오 주소 ──
         async function addCustomTrackFromInputs() {
             if (!isTeacherViewer()) return false;
             const titleEl = document.getElementById('custom-track-title');
@@ -6410,6 +6973,7 @@
             const note = document.getElementById('custom-track-note');
             const title = String(titleEl ? titleEl.value : '').trim().slice(0, 40);
             const url = String(urlEl ? urlEl.value : '').trim();
+            const file = pendingTrackFile;
             const prev = Array.isArray(window.appState.customTracks) ? window.appState.customTracks.slice() : [];
 
             const fail = (msg) => {
@@ -6421,12 +6985,11 @@
             };
 
             if (!title) return fail('곡 이름을 적어 주세요.');
-            if (!url) return fail('오디오 주소를 넣거나 파일을 골라 주세요.');
-            if (!/^(https?:\/\/|data:audio\/)/i.test(url)) return fail('http(s) 주소나 오디오 파일만 넣을 수 있어요.');
+            if (!file && !url) return fail('내 폰에서 음악을 고르거나 오디오 주소를 넣어 주세요.');
             if (prev.length >= CUSTOM_TRACK_MAX) return fail('음악은 ' + CUSTOM_TRACK_MAX + '곡까지 넣을 수 있어요.');
-            if (customTrackChars(prev) + url.length > CUSTOM_TRACKS_DOC_BUDGET) {
-                return fail('파일 용량이 커서 더 넣을 수 없어요. 직접 오디오 URL을 입력해 주세요.');
-            }
+            if (file) return await addChunkedTrackFromFile(file, title, prev);
+            if (!/^(https?:\/\/|data:audio\/)/i.test(url)) return fail('http(s) 주소나 오디오 파일만 넣을 수 있어요.');
+            if (url.length > CUSTOM_TRACKS_DOC_BUDGET) return fail('주소가 너무 길어요. 내 폰 파일로 넣어 주세요.');
 
             const track = {
                 id: 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
@@ -6435,11 +6998,7 @@
             };
             const list = prev.concat([track]);
             window.appState.customTracks = list;
-            if (titleEl) titleEl.value = '';
-            if (urlEl) urlEl.value = '';
-            const fileName = document.getElementById('custom-track-file-name');
-            if (fileName) fileName.textContent = '500KB 이하 파일만 (더 크면 주소로 넣어 주세요)';
-            if (note) { note.textContent = ''; note.className = 'text-[10px] text-slate-400 leading-relaxed'; }
+            resetMusicInputs();
             renderCustomTracksList();
             renderBgmSelectOptions();
 
@@ -6454,13 +7013,148 @@
                 return false;
             }
             if (typeof showToast === 'function') {
-                showToast('🎵 「' + title + '」을(를) 넣었어요. 목록에서 누르면 학생 화면에도 같이 들려요.', 4200);
+                showToast('🎵 「' + title + '」을(를) 넣었어요. 바로 틀어 볼게요.', 3600);
             }
-            // 첫 곡이라면 바로 틀어 준다
-            if (list.length === 1) selectCustomTrack(track.id);
+            // 방금 넣은 곡을 바로 선택해서 틀어 준다 (두 번째 곡부터도 바로 들리게)
+            selectCustomTrack(track.id);
             return true;
         }
         window.addCustomTrackFromInputs = addCustomTrackFromInputs;
+
+        function resetMusicInputs() {
+            pendingTrackFile = null;
+            const titleEl = document.getElementById('custom-track-title');
+            const urlEl = document.getElementById('custom-track-url');
+            const fileInput = document.getElementById('custom-track-file');
+            const nameEl = document.getElementById('custom-track-file-name');
+            const note = document.getElementById('custom-track-note');
+            if (titleEl) titleEl.value = '';
+            if (urlEl) urlEl.value = '';
+            if (fileInput) fileInput.value = '';
+            if (nameEl) nameEl.textContent = '5MB까지 (노래 한 곡 OK)';
+            if (note) { note.textContent = ''; note.className = 'text-[10px] text-slate-400 leading-relaxed'; }
+        }
+
+        // 파일 → ArrayBuffer (예전 태블릿·아이폰 구버전도 되도록 FileReader까지 함께 쓴다)
+        function readFileAsArrayBuffer(file) {
+            if (file && typeof file.arrayBuffer === 'function') {
+                try { return file.arrayBuffer(); } catch (e) {}
+            }
+            return new Promise((resolve, reject) => {
+                try {
+                    const fr = new FileReader();
+                    fr.onload = () => resolve(fr.result);
+                    fr.onerror = () => reject(fr.error || new Error('read-failed'));
+                    fr.readAsArrayBuffer(file);
+                } catch (e) {
+                    reject(e);
+                }
+            });
+        }
+
+        // 파일(최대 5MB)은 방 문서에 넣지 않고 384KB씩 나눠 audio_chunks에 저장한다.
+        //   · 방 문서(1MB 한도)에 밀어 넣으면 잘려서 "첨부는 되는데 재생이 안 되는" 일이 생겼다
+        //   · 방 문서에는 { id, title, kind:'chunked', chunkCount, mimeType, size } 정보만 남긴다
+        async function addChunkedTrackFromFile(file, title, prev) {
+            const note = document.getElementById('custom-track-note');
+            const setNote = (msg, cls) => {
+                if (!note) return;
+                note.textContent = msg;
+                note.className = 'text-[10px] ' + (cls || 'text-slate-400') + ' leading-relaxed';
+            };
+            const roomId = window.appState.roomId;
+            if (!roomId || roomId === 'local') {
+                setNote('⚠️ 수업 방에 들어간 뒤에 음악을 넣을 수 있어요.', 'text-rose-300');
+                return false;
+            }
+            if (!window.audioCloud || typeof window.audioCloud.saveChunks !== 'function') {
+                setNote('⚠️ 음악 저장 기능을 불러오지 못했어요. 화면을 새로고침한 뒤 다시 시도해 주세요.', 'text-rose-300');
+                return false;
+            }
+
+            setMusicBusy(true);
+            let arrayBuffer = null;
+            try {
+                setMusicProgress(5, '파일을 읽는 중...');
+                arrayBuffer = await readFileAsArrayBuffer(file);
+            } catch (e) {
+                setMusicBusy(false);
+                setMusicProgress(null);
+                setNote('⚠️ 파일을 읽지 못했어요. 다른 파일로 다시 시도해 주세요.', 'text-rose-300');
+                return false;
+            }
+
+            const id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+            const mimeType = guessAudioMime(file);
+            let chunkCount = 0;
+            try {
+                setMusicProgress(10, '음악을 나눠 저장하는 중...');
+                const saved = await window.audioCloud.saveChunks(roomId, id, arrayBuffer, (done, total) => {
+                    const pct = 10 + Math.round((done / Math.max(1, total)) * 72);
+                    setMusicProgress(pct, '저장 중 ' + done + '/' + total + '...');
+                });
+                if (!saved || !saved.ok) throw new Error(String((saved && saved.error) || 'save-failed'));
+                chunkCount = saved.chunkCount;
+            } catch (e) {
+                // 도중에 실패하면 이미 올린 조각을 지워 둔다 (남으면 방만 무거워진다)
+                try {
+                    const total = Math.max(1, Math.ceil(arrayBuffer.byteLength / (window.audioCloud.chunkRawBytes || 393216)));
+                    await window.audioCloud.deleteChunks(roomId, id, total);
+                } catch (e2) {}
+                setMusicBusy(false);
+                setMusicProgress(null);
+                const code = String((e && (e.code || e.message)) || '');
+                setNote(/permission|insufficient|unauthorized/i.test(code)
+                    ? '⚠️ 파일 음악을 서버에 저장할 권한이 아직 없어요. 새 Firestore 규칙을 게시한 뒤 다시 시도해 주세요.'
+                    : '⚠️ 음악을 서버에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'text-rose-300');
+                return false;
+            }
+
+            const track = {
+                id: id,
+                title: title,
+                kind: 'chunked',
+                chunkCount: chunkCount,
+                mimeType: mimeType,
+                size: file.size
+            };
+            // 방금 읽은 소리로 바로 재생할 수 있게 Blob 주소를 미리 만들어 둔다 (서버에서 다시 받지 않게)
+            try {
+                audioChunkUrlCache.set(id, URL.createObjectURL(new Blob([arrayBuffer], { type: mimeType })));
+            } catch (e) {}
+
+            const list = prev.concat([track]);
+            window.appState.customTracks = list;
+            renderCustomTracksList();
+            renderBgmSelectOptions();
+            setMusicProgress(88, '목록에 넣는 중...');
+
+            const ok = await saveCustomTracks();
+            if (!ok) {
+                window.appState.customTracks = prev;
+                try { await window.audioCloud.deleteChunks(roomId, id, chunkCount); } catch (e) {}
+                try {
+                    const cached = audioChunkUrlCache.get(id);
+                    if (cached) { URL.revokeObjectURL(cached); audioChunkUrlCache.delete(id); }
+                } catch (e) {}
+                renderCustomTracksList();
+                renderBgmSelectOptions();
+                setMusicBusy(false);
+                setMusicProgress(null);
+                setNote('⚠️ 음악 목록을 서버에 저장하지 못했어요. 잠시 뒤 다시 시도해 주세요.', 'text-rose-300');
+                return false;
+            }
+
+            setMusicProgress(100, '저장 완료!');
+            resetMusicInputs();
+            setMusicBusy(false);
+            setTimeout(() => setMusicProgress(null), 2500);
+            if (typeof showToast === 'function') {
+                showToast('🎵 「' + title + '」(' + formatTrackSize(file.size) + ')을(를) 넣고 바로 틀었어요.', 3800);
+            }
+            selectCustomTrack(id);
+            return true;
+        }
 
         function selectCustomTrack(id) {
             if (!isTeacherViewer()) return;
@@ -6469,9 +7163,10 @@
                 if (typeof showToast === 'function') showToast('그 곡을 찾지 못했어요.', 3000);
                 return;
             }
+            const fileTrack = isChunkedTrack(t);
             window.appState.bgmSeq = (window.appState.bgmSeq || 0) + 1;
-            // 파일(data:)로 넣은 곡은customTracks에만 두어 방 문서가 1MB를 넘지 않게 한다
-            window.appState.bgmCustomUrl = (t.url.indexOf('data:') === 0) ? null : t.url;
+            // 파일로 넣은 곡은 목록(customTracks)의 정보만으로 찾아서 튼다 — 방 문서에 주소를 또 저장하지 않는다
+            window.appState.bgmCustomUrl = (!fileTrack && t.url && t.url.indexOf('data:') !== 0) ? t.url : null;
             bgmUserMuted = false;
             try { localStorage.setItem('wish-bgm-muted', '0'); } catch (e) {}
             applyBgmTrack('custom:' + t.id, true);
@@ -6481,7 +7176,7 @@
                 const patch = {
                     bgm: 'custom:' + t.id,
                     bgmSeq: window.appState.bgmSeq,
-                    bgmCustomUrl: window.appState.bgmCustomUrl   // 파일로 넣은 곡이면 null(목록에서 찾는다)
+                    bgmCustomUrl: window.appState.bgmCustomUrl   // 파일 곡이면 null(목록에서 찾는다)
                 };
                 window.syncRoomStateToCloud(patch);
             }
@@ -6509,12 +7204,23 @@
                 renderBgmSelectOptions();
                 return;
             }
+            // 서버에 저장된 음악 조각도 함께 지운다
+            if (isChunkedTrack(t) && window.audioCloud && typeof window.audioCloud.deleteChunks === 'function') {
+                const roomId = window.appState.roomId;
+                if (roomId && roomId !== 'local') {
+                    window.audioCloud.deleteChunks(roomId, t.id, t.chunkCount).catch(() => {});
+                }
+            }
+            try {
+                const cached = audioChunkUrlCache.get(t.id);
+                if (cached) { URL.revokeObjectURL(cached); audioChunkUrlCache.delete(t.id); }
+            } catch (e) {}
             if (wasPlaying) changeTeacherBgm('xmas');
             if (typeof showToast === 'function') showToast('🗑️ 곡을 목록에서 지웠어요.', 2600);
         }
         window.removeCustomTrack = removeCustomTrack;
 
-        // 500KB 이하 오디오 파일은 데이터 주소로 넣을 수 있다 (더 크면 직접 주소를 받는다)
+        // 내 폰에서 음악 파일을 고르면(최대 5MB) 파일을 기억해 두었다가 「목록에 넣기」 때 서버로 보낸다
         function handleCustomTrackFile(e) {
             const input = (e && e.target) ? e.target : document.getElementById('custom-track-file');
             const file = input && input.files && input.files[0];
@@ -6522,33 +7228,35 @@
             const note = document.getElementById('custom-track-note');
             const nameEl = document.getElementById('custom-track-file-name');
             const fail = (msg) => {
+                pendingTrackFile = null;
                 if (note) {
                     note.textContent = '⚠️ ' + msg;
                     note.className = 'text-[10px] text-rose-300 leading-relaxed';
                 }
                 if (input) input.value = '';
-                if (nameEl) nameEl.textContent = '500KB 이하 파일만 (더 크면 주소로 넣어 주세요)';
+                if (nameEl) nameEl.textContent = '5MB까지 (노래 한 곡 OK)';
             };
-            if (!/^audio\//i.test(file.type || '')) return fail('오디오 파일(mp3 · ogg · m4a)만 넣을 수 있어요.');
-            if (file.size > CUSTOM_TRACK_FILE_MAX_BYTES) return fail('파일이 500KB보다 커요. 직접 오디오 URL을 입력해 주세요.');
-            if (customTrackChars(window.appState.customTracks || []) + Math.ceil(file.size * 4 / 3) > CUSTOM_TRACKS_DOC_BUDGET) {
-                return fail('이미 넣은 파일이 많아 더 넣을 수 없어요. 직접 오디오 URL을 입력해 주세요.');
+            // 휴대폰 파일 선택기는 m4a·mp3의 형식(type)을 비워서 주는 경우가 많아 확장자도 함께 본다
+            const looksAudio = /^audio\//i.test(file.type || '') || CUSTOM_TRACK_AUDIO_EXT_RE.test(file.name || '');
+            if (!looksAudio) return fail('음악 파일(mp3 · m4a · ogg · wav)만 넣을 수 있어요.');
+            if (file.size > CUSTOM_TRACK_FILE_MAX_BYTES) {
+                return fail('파일이 5MB보다 커요(' + formatTrackSize(file.size) + '). 조금 짧게 자르거나 음질을 낮춰 다시 저장해 주세요.');
             }
-            if (nameEl) nameEl.textContent = file.name + ' (' + Math.max(1, Math.round(file.size / 1024)) + 'KB)';
-            if (note) { note.textContent = '파일을 읽는 중...'; note.className = 'text-[10px] text-slate-400 leading-relaxed'; }
-            const reader = new FileReader();
-            reader.onload = () => {
-                const urlEl = document.getElementById('custom-track-url');
-                if (urlEl) urlEl.value = String(reader.result || '');
-                const titleEl = document.getElementById('custom-track-title');
-                if (titleEl && !titleEl.value.trim()) titleEl.value = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
-                if (note) {
-                    note.textContent = '파일을 넣었어요. 아래 「목록에 넣기」를 눌러 주세요. (파일로 넣으면 학생 폰이 방에 들어올 때 이 음악을 함께 받아서 좋지만 느릴 수 있어요. 주소 방식이 더 가벼워요)';
-                    note.className = 'text-[10px] text-emerald-300 leading-relaxed';
-                }
-            };
-            reader.onerror = () => fail('파일을 읽지 못했어요. 다른 파일로 시도해 주세요.');
-            reader.readAsDataURL(file);
+            if (file.size <= 0) return fail('빈 파일이에요. 다른 파일로 시도해 주세요.');
+            if ((window.appState.customTracks || []).length >= CUSTOM_TRACK_MAX) {
+                return fail('음악은 ' + CUSTOM_TRACK_MAX + '곡까지 넣을 수 있어요.');
+            }
+
+            pendingTrackFile = file;
+            if (nameEl) nameEl.textContent = file.name + ' (' + formatTrackSize(file.size) + ')';
+            const titleEl = document.getElementById('custom-track-title');
+            if (titleEl && !titleEl.value.trim()) titleEl.value = file.name.replace(/\.[^.]+$/, '').slice(0, 40);
+            const urlEl = document.getElementById('custom-track-url');
+            if (urlEl) urlEl.value = '';   // 파일을 골랐으니 주소칸은 비운다
+            if (note) {
+                note.textContent = '파일을 골랐어요. 「목록에 넣기」를 누르면 저장하고 바로 틀어 드려요.';
+                note.className = 'text-[10px] text-emerald-300 leading-relaxed';
+            }
         }
         window.handleCustomTrackFile = handleCustomTrackFile;
 
@@ -6838,7 +7546,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-5';
+        const APP_BUILD = '2026-11-29-6';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
