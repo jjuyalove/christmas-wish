@@ -975,6 +975,7 @@
             </div>
             <div id="participants-list" class="max-h-[58vh] overflow-y-auto space-y-1.5 text-left custom-scroll pr-0.5"></div>
             <p class="text-[10px] text-slate-400 leading-relaxed">이 수업 방에 지금 함께 있는 사람들이에요. 누가 들어오고 나가면 바로 바뀝니다.</p>
+            <p id="participants-teacher-hint" class="hidden text-[10px] text-amber-200 leading-relaxed">🎨 그림으로 만든 캐릭터는 <b>「기본 캐릭터로」</b>를 눌러 되돌릴 수 있어요. 학생 화면에도 바로 바뀝니다.</p>
         </div>
     </div>
 
@@ -1631,7 +1632,19 @@
                         if (gone && !gone.leftAt) gone.leftAt = now;
                         return;
                     }
-                    if (id === window.appState.userId) return;
+                    if (id === window.appState.userId) {
+                        // 내 문서 — 강사가 내 캐릭터를 기본 캐릭터로 되돌렸는지 확인한다
+                        //  (참여자 목록에는 넣지 않고, 되돌림 신호(resetToken)만 화면 쪽에 넘긴다)
+                        try {
+                            if (typeof window.applyTeacherCharacterReset === 'function') {
+                                window.applyTeacherCharacterReset(change.doc.data());
+                            } else {
+                                window.__pendingCharResetData = change.doc.data();
+                            }
+                        } catch (e) {}
+
+                        return;
+                    }
                     const data = change.doc.data();
                     // 기기 시계 차이로 친구가 통째로 빠지지 않도록, updatedAt이 오래됐다는 이유로는 건너뛰지 않는다.
                     // (오래된 문서 정리는 pruneRemotePlayers가 '이 화면에 도착한 시각' 기준으로 한다)
@@ -1738,6 +1751,30 @@
             if (Array.isArray(window.lanterns)) window.lanterns.length = 0;
         }
 
+        // 강사가 학생 캐릭터를 '기본 캐릭터'로 되돌린다 (학생이 그린 그림만 지운다)
+        //   · players/{uid}.customMode = 'preset', customDataUrl = null
+        //   · resetToken을 새로 적어 둔다 → 그 학생 화면이 '내 캐릭터가 되돌려졌다'를 알아채고 그림을 지운다
+        //   · 이름·위치·역할은 건드리지 않는다 (firestore.rules도 이 필드들만 바꾸도록 허용한다)
+        async function resetPlayerCharacter(roomId, uid) {
+            if (writesDisabled()) return { ok: false, reason: 'solo' };
+            if (!roomId || !uid || !window.appState.isFirebaseReady || !db) return { ok: false, reason: 'offline' };
+            const now = Date.now();
+            const token = (now.toString(36) + Math.random().toString(36).slice(2, 8)).slice(0, 32);
+            try {
+                await updateDoc(playerRef(roomId, uid), {
+                    customMode: 'preset',
+                    customDataUrl: null,
+                    resetToken: token,
+                    resetAt: now,
+                    resetBy: (auth && auth.currentUser) ? auth.currentUser.uid : '',
+                    updatedAt: now
+                });
+                return { ok: true, token: token };
+            } catch (e) {
+                return { ok: false, reason: errorCode(e) };
+            }
+        }
+
         window.wishCloud = {
             ready: ensureReady,
             createRoom,
@@ -1751,7 +1788,9 @@
             deleteRoom: deleteRoom,
             // 수업 종료 때 참여자 목록(players)만 비우는 열쇠 — 화면(바깥 스크립트)에서 부른다
             clearPlayers: (roomId) => wipeRoomCollection(roomId, 'players', 4),
-            deleteWish: deleteWishFromCloud
+            deleteWish: deleteWishFromCloud,
+            // 강사가 학생 캐릭터를 기본 캐릭터로 되돌린다 (참여자 목록의 '🎨 기본 캐릭터로')
+            resetPlayerCharacter: resetPlayerCharacter
         };
 
         // 방 문서의 일부 필드만 바꾼다 (수업 종료·다시 열기, 커스텀 음악 목록 등)
@@ -7179,6 +7218,8 @@
             const box = document.getElementById('participants-list');
             if (!box) return;
             const rows = buildParticipantRoster();
+            const teacherHint = document.getElementById('participants-teacher-hint');
+            if (teacherHint) teacherHint.classList.toggle('hidden', !isTeacherViewer());
             const countEl = document.getElementById('participants-modal-count');
             if (countEl) countEl.textContent = rows.length + '명';
             box.innerHTML = '';
@@ -7206,6 +7247,16 @@
                 row.appendChild(avatar);
                 row.appendChild(nameEl);
                 row.appendChild(badges);
+                // 선생님: 직접 그린 그림이 있는 학생은 기본 캐릭터로 되돌릴 수 있다
+                if (!r.isMe && r.kind === 'member' && canResetPlayerCharacter(window.remotePlayers[r.id])) {
+                    const resetBtn = document.createElement('button');
+                    resetBtn.type = 'button';
+                    resetBtn.className = 'shrink-0 px-2 py-1 rounded-full bg-amber-500 hover:bg-amber-400 text-slate-950 text-[10px] font-extrabold border border-amber-200 shadow active:scale-95 transition-all whitespace-nowrap';
+                    resetBtn.textContent = '🎨 기본 캐릭터로';
+                    resetBtn.title = '이 학생이 그린 그림을 지우고 기본 캐릭터로 되돌려요';
+                    resetBtn.onclick = () => { resetStudentCharacter(r.id, r.name, resetBtn); };
+                    row.appendChild(resetBtn);
+                }
                 box.appendChild(row);
             });
             if (!rows.length) {
@@ -7241,6 +7292,118 @@
             const modal = document.getElementById('participants-modal');
             if (!modal || modal.classList.contains('hidden')) return;
             renderParticipantsList();
+        }
+
+        // =========================================================
+        // 6B. 선생님: 학생 캐릭터를 기본 캐릭터로 되돌리기
+        //   · 직접 그린 그림(customMode='draw')이 있는 학생에게만 단추가 보인다
+        //   · 서버(players/{uid})에서 그림을 지우고 resetToken을 새로 적는다
+        //   · 그 학생 화면은 이 신호를 받아 자기 그림을 지우고 기본 캐릭터로 바뀐다 (실시간)
+        // =========================================================
+        function canResetPlayerCharacter(p) {
+            if (!isTeacherViewer()) return false;
+            if (!p) return false;
+            return p.customMode === 'draw' && !!p.customDataUrl;
+        }
+
+        async function resetStudentCharacter(playerId, name, btn) {
+            if (!isTeacherViewer()) {
+                if (typeof showToast === 'function') showToast('캐릭터 되돌리기는 선생님만 할 수 있어요.', 3200);
+                return false;
+            }
+            if (!playerId) return false;
+            const who = String(name || '학생');
+            const ok = (typeof window.confirm === 'function')
+                ? window.confirm(who + ' 학생의 캐릭터를 기본 캐릭터로 되돌릴까요?\n\n'
+                    + '학생이 직접 그린 그림이 지워지고, 학생 화면에도 바로 기본 캐릭터로 바뀝니다.\n'
+                    + '지운 그림은 되살릴 수 없어요.')
+                : false;
+            if (!ok) return false;
+
+            if (btn) { btn.disabled = true; btn.textContent = '되돌리는 중…'; }
+            let res = { ok: false, reason: 'offline' };
+            try {
+                res = await window.wishCloud.resetPlayerCharacter(window.appState.roomId, playerId);
+            } catch (e) {
+                res = { ok: false, reason: errorCode(e) };
+            }
+            if (btn) { btn.disabled = false; btn.textContent = '🎨 기본 캐릭터로'; }
+
+            if (res && res.ok) {
+                // 서버 변화가 도착하기 전에 내 화면(참여자 목록·광장)도 먼저 바꿔 깜빡임을 줄인다
+                const p = window.remotePlayers[playerId];
+                if (p) { p.customMode = 'preset'; p.customDataUrl = null; p.customImg = null; }
+                renderParticipantsList();
+                if (typeof showToast === 'function') showToast('🎨 ' + who + ' 학생을 기본 캐릭터로 되돌렸어요.', 3800);
+                return true;
+            }
+            const reason = String((res && res.reason) || '');
+            if (typeof showToast === 'function') {
+                if (reason.indexOf('permission') >= 0 || reason.indexOf('insufficient') >= 0) {
+                    showToast('⚠️ 아직 캐릭터를 되돌릴 권한이 없어요. Firestore 규칙을 새로 게시하면 바로 쓸 수 있어요.', 6400);
+                } else if (reason.indexOf('not-found') >= 0) {
+                    showToast('이미 나간 학생이에요. 참여자 목록이 새로 바뀌면 다시 해 주세요.', 4200);
+                } else {
+                    showToast('⚠️ 캐릭터를 되돌리지 못했어요. 연결을 확인한 뒤 다시 눌러 주세요.', 5200);
+                }
+            }
+            return false;
+        }
+        window.resetStudentCharacter = resetStudentCharacter;
+
+        // =========================================================
+        // 6C. 선생님이 내 캐릭터를 기본 캐릭터로 되돌렸을 때 (학생 화면)
+        //   · 선생님은 참여자 목록에서 '🎨 기본 캐릭터로'를 눌러 players/{uid}.resetToken을 새로 적는다
+        //   · 내 문서에 처음 보는 resetToken이 생기면, 내 화면의 그림 캐릭터도 지우고 기본 캐릭터로 바꾼다
+        //   · 같은 초기화에 두 번 반응하지 않도록 처리한 resetToken을 기기에 기억해 둔다
+        // =========================================================
+        function charResetSeenKey(roomId) {
+            return 'wish-char-reset-v1-' + String(roomId || 'local');
+        }
+
+        function applyTeacherCharacterReset(data) {
+            const token = data && data.resetToken;
+            if (!token) return false;
+            const key = charResetSeenKey(window.appState.roomId);
+            let seen = null;
+            try { seen = localStorage.getItem(key); } catch (e) {}
+            if (seen === String(token)) return false;          // 이미 처리한 초기화
+            try { localStorage.setItem(key, String(token)); } catch (e) {}
+
+            const hadDrawing = (window.appState.customMode === 'draw' && !!window.appState.customDataUrl);
+            // 그림만 지운다 (기본 캐릭터 모양·색은 그대로)
+            window.appState.customMode = 'preset';
+            window.appState.customDataUrl = null;
+            window.appState.restoredCustomDataUrl = null;
+            window.appState.drawTouched = false;
+            myPlayer.customImg = null;
+
+            try { updateTopAvatarButtonIcon(); } catch (e) {}
+            try {
+                const charStep = document.getElementById('step-character');
+                if (charStep && !charStep.classList.contains('hidden')) switchCharMode('preset');
+            } catch (e) {}
+            // 새로고침해도 예전 그림이 되살아나지 않게 저장된 입장 상태도 고쳐 둔다
+            try { saveSessionState(true); } catch (e) {}
+
+            if (hadDrawing) {
+                // 서버에도 기본 캐릭터로 맞춘다 — 다음 하트비트가 예전 그림을 다시 올리지 않게
+                try {
+                    if (typeof window.getMyPlayerCloudPayload === 'function' && typeof window.syncMyPlayerToCloud === 'function') {
+                        const payload = window.getMyPlayerCloudPayload();
+                        if (payload) window.syncMyPlayerToCloud(payload, { quiet: true });
+                    }
+                } catch (e) {}
+                if (typeof showToast === 'function') showToast('🔄 선생님이 내 캐릭터를 기본 캐릭터로 되돌렸어요.', 4600);
+            }
+            return true;
+        }
+        window.applyTeacherCharacterReset = applyTeacherCharacterReset;
+        // 화면 스크립트보다 서버 구독이 먼저 돌아 신호를 잠시 맡겨 둔 경우 여기서 처리한다
+        if (window.__pendingCharResetData) {
+            const pending = window.__pendingCharResetData;
+            window.__pendingCharResetData = null;
+            try { applyTeacherCharacterReset(pending); } catch (e) {}
         }
 
         // =========================================================
@@ -8266,7 +8429,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-29-19';
+        const APP_BUILD = '2026-11-30-01';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
