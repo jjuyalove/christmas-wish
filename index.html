@@ -1580,11 +1580,17 @@
                     try {
                         await setDoc(roomRef(roomId), { teacherUids: uids, teacherClaimedAt: Date.now(), updatedAt: Date.now() }, { merge: true });
                     } catch (e) {
+                        // 등록에 실패했으면 이 기기를 강사 기기 목록에 남기지 않는다
+                        uids.pop();
                         claimWarning = '강사 권한을 등록하지 못했어요. 설정 변경·소원초기화가 막힐 수 있어요. (' + errorCode(e) + ')';
                     }
                 }
             }
-            return { ok: true, roomId, data, claimWarning };
+            // 이번에 이 기기를 강사 기기로 등록했다면 그 결과(teacherUids)까지 반영한 data를 돌려준다.
+            //  등록 전 스냅샷을 그대로 돌려주면 입장 판정(isTeacherOfRoom)에서 걸려
+            //  「이 기기에서는 다시 강사 비밀번호를 넣어 주세요」로 되돌아가, 같은 비밀번호를 두 번 넣어야 들어가진다.
+            const joinedData = Object.assign({}, data, { teacherUids: uids });
+            return { ok: true, roomId, data: joinedData, claimWarning };
         }
 
         // 방을 열고 실시간 구독을 시작한다 (이전 방 구독은 먼저 정리)
@@ -3147,7 +3153,7 @@
                     return;
                 }
                 setRoomGateStatus('');
-                await enterRoomAsTeacher(code, { title: res.data && res.data.title, data: res.data, passwordVerified: true });
+                await enterRoomAsTeacher(code, { title: res.data && res.data.title, data: res.data, passwordVerified: true, claimWarning: res.claimWarning });
                 if (res.claimWarning && typeof showToast === 'function') showToast('⚠️ ' + res.claimWarning, 6000);
             } finally {
                 roomGateBusy = false;
@@ -3390,10 +3396,11 @@
 
             if (!isTeacherOfRoom(data)) {
                 // 이 기기는 강사 기기로 등록되어 있지 않다 → 비밀번호를 다시 받는다
+                //  (단, 6대 초과·등록 실패로 방금 등록하지 못한 경우에는 그 이유를 그대로 보여 준다)
                 forgetTeacherRoom(roomId);
                 showRoomGate();
                 prefillTeacherJoin(roomId);
-                setRoomGateStatus('이 기기에서는 다시 강사 비밀번호를 넣어 주세요.', true);
+                setRoomGateStatus(o.claimWarning || '이 기기에서는 다시 강사 비밀번호를 넣어 주세요.', true);
                 return;
             }
 
@@ -3606,7 +3613,7 @@
                     u.searchParams.set('room', roomId);
                     history.replaceState(null, '', u.toString());
                 } catch (e) {}
-                await enterRoomAsTeacher(roomId, { title: res.data && res.data.title, data: res.data, passwordVerified: true });
+                await enterRoomAsTeacher(roomId, { title: res.data && res.data.title, data: res.data, passwordVerified: true, claimWarning: res.claimWarning });
                 if (res.claimWarning && typeof showToast === 'function') showToast('⚠️ ' + res.claimWarning, 6000);
             } catch (e) {
                 setStudentTeacherStatus('비밀번호를 확인하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.');
@@ -8438,7 +8445,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-30-01';
+        const APP_BUILD = '2026-11-30-02';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
