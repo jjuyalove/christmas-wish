@@ -1198,6 +1198,27 @@
         window.lanterns = [];
         window.treeWishes = [];
         window.seenMessageIds = new Set();
+        // 받아 둔 채팅을 기억해 두는 곳 — 다시 들어왔을 때(10분 안) 아까 보던 대화를 그대로 다시 그리기 위해
+        window.chatCache = window.chatCache || { roomId: null, docs: [] };
+
+        // 채팅창을 지금 입장 시각(enteredAt)에 맞춰 다시 그린다
+        //  · 10분 안에 다시 들어와 입장 시각이 예전 그대로면, 그때까지의 대화가 함께 다시 보인다
+        //  · 처음 들어온 사람은 그 전 대화가 걸러져 보이지 않는다
+        window.renderChatHistory = function () {
+            const box = document.getElementById('chat-messages');
+            if (!box) return;
+            const cache = window.chatCache || { docs: [] };
+            const cut = (window.appState.enteredAt || 0) - 1500;
+            const list = (cache.docs || [])
+                .filter((d) => !d.createdAt || d.createdAt >= cut)
+                .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            box.innerHTML = '';
+            list.forEach((d) => {
+                if (typeof window.appendChatMessage === 'function') {
+                    window.appendChatMessage(d.author, d.role, d.text, d.avatarInfo || null);
+                }
+            });
+        };
 
         // =========================================================
         // 경로: artifacts/{appId}/public/data/rooms/{roomId}/...
@@ -1736,10 +1757,24 @@
             const chatsQuery = query(roomSubCol(roomId, 'chats'), orderBy('createdAt', 'desc'), limit(SUB_LIMITS.chats));
             roomUnsubs.push(onSnapshot(chatsQuery, (snap) => {
                 const fresh = [];
+                const cache = window.chatCache || (window.chatCache = { roomId: null, docs: [] });
+                if (cache.roomId !== roomId) { cache.roomId = roomId; cache.docs = []; }
                 snap.docChanges().forEach((change) => {
                     if (change.type !== 'added') return;
                     const c = change.doc.data();
                     const cid = c.clientChatId || change.doc.id;
+                    // 시간으로 걸러 내기 전에 기억해 둔다 (10분 안 재입장이면 다시 그려야 하므로)
+                    if (!cache.docs.some((d) => d.cid === cid)) {
+                        cache.docs.push({
+                            cid: cid,
+                            author: c.author,
+                            role: c.role,
+                            text: c.text,
+                            avatarInfo: c.avatarInfo || null,
+                            createdAt: c.createdAt || 0
+                        });
+                        if (cache.docs.length > 300) cache.docs.splice(0, cache.docs.length - 300);
+                    }
                     if (window.seenMessageIds.has(cid)) return;
                     window.seenMessageIds.add(cid);
                     if (c.createdAt && c.createdAt < (window.appState.enteredAt - 1500)) return;
@@ -1765,6 +1800,13 @@
             window.treeWishes = [];
             try { window.seenMessageIds.clear(); } catch (e) {}
             if (Array.isArray(window.lanterns)) window.lanterns.length = 0;
+            // 받아 둔 채팅 기억과 화면의 채팅 줄도 비운다
+            //  (같은 휴대폰을 다음 학생이 쓸 수 있으므로 지난 대화가 남아 있으면 안 된다 — 다시 들어오면 새로 그린다)
+            try { window.chatCache = { roomId: null, docs: [] }; } catch (e) {}
+            try {
+                const box = document.getElementById('chat-messages');
+                if (box) box.innerHTML = '';
+            } catch (e) {}
         }
 
         // 강사가 학생 캐릭터를 '기본 캐릭터'로 되돌린다 (학생이 그린 그림만 지운다)
@@ -3242,6 +3284,7 @@
         function finishRoomDeletion(roomId) {
             try { if (window.wishCloud && window.wishCloud.getRoomId() === roomId) window.wishCloud.closeRoom(); } catch (e) {}
             forgetTeacherRoom(roomId);
+            forgetRoomChatEntry(roomId);
             clearSessionState();
             try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
             window.__roomEndedShown = false;
@@ -3359,6 +3402,7 @@
             const isTeacher = (window.appState.role === 'teacher') && window.appState.isTeacherAuthed === true;
             if (isTeacher) {
                 forgetTeacherRoom(roomId);
+                forgetRoomChatEntry(roomId);
                 clearSessionState();
                 window.appState.roomId = null;
                 window.appState.roomTitle = '';
@@ -3862,6 +3906,97 @@
             try { localStorage.removeItem(WISH_SESSION_KEY); } catch (e) {}
         }
 
+        // =========================================================
+        // 1B. 같은 방에 10분 안에 다시 들어오면 조금 전 채팅을 이어서 보여 준다
+        //   · 채팅은 「입장 시각(enteredAt) 이후」 것만 그린다 → 새로 들어온 사람에게는 예전 대화가 안 보인다
+        //   · 그런데 캐릭터를 바꾸거나 새로고침해 '다시' 들어온 사람은
+        //     그 방에 마지막으로 있던 때부터 10분 안이면 조금 전까지 보던 대화를 이어서 봐야 한다
+        //   · 그래서 방(roomId)마다 { firstEnteredAt, lastActiveAt }을 이 기기(localStorage)에 남긴다
+        //      - 10분 안 재입장: firstEnteredAt을 그대로 쓴다 → 아까 보던 채팅이 그대로 다시 보인다
+        //      - 처음 들어온 기기·10분이 지난 뒤 입장: 지금 시각으로 새로 시작(예전 대화는 안 보임)
+        //   · 수업 종료·수업 삭제 때 그 방 기록은 지운다
+        // =========================================================
+        const CHAT_ENTRY_KEY = 'wish-chat-entry-v1';
+        const CHAT_ENTRY_KEEP_MS = 10 * 60 * 1000;   // 10분 (캐릭터가 유지되는 시간과 맞춤)
+
+        function readChatEntryMap() {
+            try {
+                const raw = localStorage.getItem(CHAT_ENTRY_KEY);
+                const map = raw ? JSON.parse(raw) : null;
+                return (map && typeof map === 'object' && !Array.isArray(map)) ? map : {};
+            } catch (e) { return {}; }
+        }
+
+        function writeChatEntryMap(map) {
+            try { localStorage.setItem(CHAT_ENTRY_KEY, JSON.stringify(map)); } catch (e) {}
+        }
+
+        function getRoomChatEntry(roomId) {
+            if (!roomId || roomId === 'local') return null;
+            const e = readChatEntryMap()[roomId];
+            if (!e || typeof e !== 'object') return null;
+            const first = Number(e.firstEnteredAt) || 0;
+            if (!first) return null;
+            const last = Number(e.lastActiveAt) || 0;
+            return { firstEnteredAt: first, lastActiveAt: last || first };
+        }
+
+        function setRoomChatEntry(roomId, firstEnteredAt, lastActiveAt) {
+            if (!roomId || roomId === 'local') return;
+            const map = readChatEntryMap();
+            map[roomId] = { firstEnteredAt: firstEnteredAt, lastActiveAt: lastActiveAt };
+            // 오래된 방 기록은 정리한다 (최근 12개만 남긴다)
+            const keys = Object.keys(map);
+            if (keys.length > 12) {
+                keys.sort((a, b) => ((map[b] && map[b].lastActiveAt) || 0) - ((map[a] && map[a].lastActiveAt) || 0));
+                keys.slice(12).forEach((k) => { delete map[k]; });
+            }
+            writeChatEntryMap(map);
+        }
+
+        // 수업 종료·삭제 때 그 방 기록을 지운다
+        function forgetRoomChatEntry(roomId) {
+            const rid = roomId || window.appState.roomId;
+            if (!rid) return;
+            const map = readChatEntryMap();
+            if (!(rid in map)) return;
+            delete map[rid];
+            writeChatEntryMap(map);
+        }
+        window.forgetRoomChatEntry = forgetRoomChatEntry;
+
+        // 이번 입장에서 '처음 들어온 것으로 칠' 시각을 정한다 (광장에 들어올 때 한 번)
+        function resolveChatEntryAtForRoom() {
+            const now = Date.now();
+            const roomId = window.appState.roomId;
+            if (!roomId || roomId === 'local') return now;   // 혼자 체험 모드는 기록하지 않는다
+            const prev = getRoomChatEntry(roomId);
+            if (prev) {
+                const gap = now - prev.lastActiveAt;
+                // 10분 안(그리고 기기 시계가 거꾸로 가지 않은 경우)에 다시 들어왔다 → 아까 보던 채팅 이어서
+                if (gap >= 0 && gap <= CHAT_ENTRY_KEEP_MS) {
+                    setRoomChatEntry(roomId, prev.firstEnteredAt, now);
+                    return prev.firstEnteredAt;
+                }
+            }
+            // 처음 들어왔거나 10분이 지났다 → 이번 입장부터 새로 보여 준다
+            setRoomChatEntry(roomId, now, now);
+            return now;
+        }
+
+        // 방에 머무는 동안 '마지막으로 있던 시각'을 계속 갱신한다 (기록이 있는 방만)
+        //  force=true 는 광장을 나가는 순간(퇴장 시각) 기록용
+        function touchRoomChatEntry(roomId, force) {
+            const rid = roomId || window.appState.roomId;
+            if (!rid || rid === 'local') return;
+            if (!force && !isInWorldView()) return;
+            const prev = getRoomChatEntry(rid);
+            if (!prev) return;
+            setRoomChatEntry(rid, prev.firstEnteredAt, Date.now());
+        }
+        window.touchRoomChatEntry = touchRoomChatEntry;
+        window.resolveChatEntryAtForRoom = resolveChatEntryAtForRoom;
+
         // 저장해 둔 입장 상태로 바로 복귀한다 (같은 수업·2시간 안에 새로고침된 경우만)
         function restoreSessionIfPossible() {
             const s = readWishSession();
@@ -3916,6 +4051,8 @@
         // 광장에 머무는 동안 마지막 활동 시각을 계속 갱신해 둔다 (1분마다)
         setInterval(() => {
             if (!document.hidden) saveSessionState();
+            // 채팅 유지(10분) 판정에 쓰는 '이 방에 마지막으로 있던 시각'도 함께 갱신
+            if (!document.hidden) touchRoomChatEntry();
         }, 60000);
 
         // =========================================================
@@ -4415,6 +4552,8 @@
             // 광장을 떠나 캐릭터 화면으로 돌아오면 배경음악과 렌더링 루프를 멈춘다 (다시 입장하면 그때 이어서 재생)
             stopBgm();
             stopWorldLoop();
+            // 이 순간을 기록해 둔다 → 캐릭터를 바꾸고 10분 안에 다시 들어오면 채팅이 이어진다
+            touchRoomChatEntry(null, true);
             saveSessionState(true);   // 캐릭터 화면에 머무는 중이었다고 저장
             checkOrientationGuard();
             renderPresetPreview();
@@ -4425,6 +4564,8 @@
         //  · 학생  → 같은 수업의 이름 입력 화면(QR을 다시 찍지 않아도 되게)
         function goHomeReset() {
             const wasTeacher = window.appState.role === 'teacher';
+            // 나가는 순간을 기록해 둔다 → 10분 안에 다시 들어오면 채팅을 이어서 볼 수 있다
+            touchRoomChatEntry(null, true);
             stopBgm();
             stopWorldLoop();
             clearSessionState();
@@ -6722,7 +6863,10 @@
                 myPlayer.customImg = null;
             }
 
-            window.appState.enteredAt = Date.now();
+            window.appState.enteredAt = resolveChatEntryAtForRoom();
+            // 채팅창을 이번 입장 시각에 맞춰 다시 그린다
+            //  (10분 안 재입장이면 아까 보던 대화가 그대로 다시 보이고, 새로 들어왔으면 예전 대화는 안 보인다)
+            if (typeof window.renderChatHistory === 'function') window.renderChatHistory();
             window.__roomEndedShown = false;
             window.appState.ended = false;
             const endedSection = document.getElementById('step-ended');
@@ -8395,6 +8539,9 @@
             if (typeof stopBgm === 'function') stopBgm();
             if (typeof stopWorldLoop === 'function') stopWorldLoop();
 
+            // 수업이 끝났으니 이 방의 채팅 유지 기록도 지운다 (다시 열여도 예전 대화는 새로 시작)
+            forgetRoomChatEntry(window.appState.roomId);
+
             if (isTeacher) {
                 // 강사가 실수로 눌렀을 때를 위해 '다시 열기'를 남긴다 (입장 기록은 그대로)
                 saveSessionState(true);
@@ -8467,6 +8614,7 @@
             window.__roomEndedShown = true;
             lastSessionSaveAt = 0;
             clearSessionState();
+            forgetRoomChatEntry(window.appState.roomId);
             try { localStorage.removeItem(STUDENT_LAST_KEY); } catch (e) {}
             if (window.wishCloud && typeof window.wishCloud.closeRoom === 'function') window.wishCloud.closeRoom();
             if (typeof stopBgm === 'function') stopBgm();
@@ -8524,7 +8672,8 @@
             window.appState.ended = false;
             window.__roomEndedShown = false;
             hideEndedScreen();
-            window.appState.enteredAt = Date.now();
+            window.appState.enteredAt = resolveChatEntryAtForRoom();
+            if (typeof window.renderChatHistory === 'function') window.renderChatHistory();
 
             let opened = null;
             try { opened = await window.wishCloud.openRoom(roomId); } catch (e) { opened = null; }
@@ -8595,7 +8744,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-12-01-01';
+        const APP_BUILD = '2026-12-02-01';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {
