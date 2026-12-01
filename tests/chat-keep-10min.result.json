@@ -1,0 +1,30 @@
+{
+  "teacher_step": [
+    "step-login"
+  ],
+  "A_after_send": "유저A: A가 남긴 첫 채팅",
+  "A_entry_record": "{\"9901-x\":{\"firstEnteredAt\":1796165048638,\"lastActiveAt\":1796165048638}}",
+  "A_reenter_same_tab": "유저A: A가 남긴 첫 채팅",
+  "A_after_reload_world": true,
+  "A_after_reload": "유저A: A가 남긴 첫 채팅",
+  "B_new_entry": "",
+  "B_has_A_msg": false,
+  "A_record_11min": "{\"9901-x\":{\"firstEnteredAt\":1796165048638,\"lastActiveAt\":1796164413539}}",
+  "A_after_11min": "",
+  "A_record_after_reset": "{\"9901-x\":{\"firstEnteredAt\":1796165073720,\"lastActiveAt\":1796165073720}}",
+  "A_after_reset_new_chat": "유저A: 초기화 뒤 새 채팅",
+  "errors": [],
+  "room_after_delete": {
+    "ok": false,
+    "reason": "missing"
+  },
+  "summary": {
+    "A_send_shows": true,
+    "A_reenter_keeps": true,
+    "A_reload_keeps": true,
+    "B_new_hidden": true,
+    "A_after_11min_reset": true,
+    "A_after_reset_new_chat": true,
+    "errors": 0
+  }
+}
