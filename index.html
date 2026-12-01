@@ -756,6 +756,13 @@
                     💬 채팅 ON
                 </button>
 
+                <!-- 1인당 소원 개수 (기본 5 · 강사가 인원에 맞게 1~30개로 바꿀 수 있고 학생 화면에 실시간 반영)
+                     · 학생 화면에는 몇 개 썼는지(0/5 같은) 표시하지 않는다 -->
+                <select id="wish-limit-select" onchange="changeWishLimit(this.value)" title="한 사람이 달 수 있는 소원 개수 (1~30개)"
+                    class="bg-slate-900 text-amber-300 text-xs font-extrabold rounded-lg px-2 py-1.5 border border-slate-600 focus:outline-none focus:border-amber-400">
+                    <option value="5">🙋 1인 5개</option>
+                </select>
+
                 <!-- 금지어 관리 -->
                 <button type="button" id="banned-words-btn" onclick="openBannedWordsModal()" title="소원·채팅에 못 쓰게 할 말 관리"
                     class="bg-rose-800 hover:bg-rose-700 text-rose-50 text-xs font-bold px-2.5 py-1.5 rounded-lg border border-rose-400/50 transition-all shadow whitespace-nowrap">
@@ -1164,6 +1171,7 @@
             bgmSeq: 0,
             showAiFriends: true,
             chatEnabled: true,        // 강사 설정: 채팅 켜기/끄기 (기본 켜짐)
+            maxWishesPerUser: 5,     // 강사 설정: 한 사람이 달 수 있는 소원 개수 (기본 5 · 1~30)
             bannedWords: [],         // 강사 설정: 소원·채팅 금지어
             customTracks: [],        // 강사 설정: 우리 반 음악 목록 [{ id, title, url }]
             bgmCustomUrl: null,      // 지금 트는 우리 반 음악 주소(bgm이 'custom:{id}'일 때)
@@ -1513,6 +1521,8 @@
                 bgm: opts.bgm || 'xmas',
                 bgmSeq: 1,
                 showAiFriends: opts.showAiFriends !== false,
+                // 한 사람이 달 수 있는 소원 개수 (강사 설정에서 바꿀 수 있다 · 기본 5)
+                maxWishesPerUser: 5,
                 // 새 수업은 기본 금지어가 들어간 상태로 시작한다 (선생님이 모달에서 고쳐 저장)
                 bannedWords: (window.DEFAULT_BANNED_WORDS || []).slice(0, 60),
                 createdAt: now,
@@ -1956,6 +1966,33 @@
             }
         };
 
+        // -------------------------------------------------------------
+        // 소원 1인당 개수 제한 (요청: 2026-12-01)
+        //   · 화면에는 개수를 보여 주지 않는다. 넘었을 때 안내 문구만 띄운다.
+        //   · 방의 나무 소원(tree_wishes) 중 내 uid로 쓴 소원이 5개 이상이면 더 달 수 없다.
+        //   · 내 소원을 지우면 개수가 줄어 다시 달 수 있다 (지우면 tree_wishes 문서가 사라진다)
+        // -------------------------------------------------------------
+        window.WISH_LIMIT_PER_PERSON = 5;
+
+        window.countMyWishesInRoom = async function() {
+            const uid = (auth && auth.currentUser) ? auth.currentUser.uid : (window.appState.userId || '');
+            const localList = Array.isArray(window.treeWishes) ? window.treeWishes : [];
+            const local = localList.filter((w) => w && w.authorUid && w.authorUid === uid).length;
+            if (!uid) return local;
+            if (writesDisabled() || !currentRoomId || !window.appState.isFirebaseReady || !db || !auth || !auth.currentUser) {
+                return local;
+            }
+            try {
+                // 다른 기기·탭에서 쓴 소원까지 세도록 서버 목록에서 내 uid만 골라 센다
+                // (화면 목록은 최근 250개까지만 받으므로, 둘 중 큰 값을 쓴다)
+                const snap = await getDocs(query(roomSubCol(currentRoomId, 'tree_wishes'), where('authorUid', '==', uid)));
+                return Math.max(local, snap.size);
+            } catch (e) {
+                // 세지 못하면(오프라인 등) 화면에 있는 목록으로 판단한다
+                return local;
+            }
+        };
+
         window.publishChatToCloud = async function(chatId, author, role, text, avatarInfo) {
             if (writesDisabled()) return false;
             if (!currentRoomId || !window.appState.isFirebaseReady || !db) {
@@ -2313,6 +2350,7 @@
             bgmSeq: 0,
             showAiFriends: true,
             chatEnabled: true,        // 강사 설정: 채팅 켜기/끄기 (기본 켜짐)
+            maxWishesPerUser: 5,     // 강사 설정: 한 사람이 달 수 있는 소원 개수 (기본 5 · 1~30)
             // 기본 금지어로 시작한다 (방을 열면 그 방의 목록으로 바뀐다)
             bannedWords: (window.DEFAULT_BANNED_WORDS || []).slice(),
             customTracks: [],        // 강사 설정: 우리 반 음악 목록 [{ id, title, url }]
@@ -2710,6 +2748,16 @@
                 if (typeof applyChatAvailability === 'function') applyChatAvailability();
             } else if (typeof updateChatToggleUI === 'function') {
                 updateChatToggleUI();
+            }
+
+            // 1인당 소원 개수 (강사 설정 · 기본 5)
+            //  · 이 필드가 없는 예전 방은 5개로 본다
+            //  · 강사가 바꾸면 방 설정 스냅샷으로 학생 화면에도 바로 적용된다
+            const rawMaxWish = Number(cfg.maxWishesPerUser);
+            const nextMaxWish = (Number.isFinite(rawMaxWish) && rawMaxWish >= 1) ? Math.min(30, Math.round(rawMaxWish)) : 5;
+            if (nextMaxWish !== window.appState.maxWishesPerUser) {
+                window.appState.maxWishesPerUser = nextMaxWish;
+                if (typeof window.renderWishLimitControl === 'function') window.renderWishLimitControl();
             }
 
             // 금지어 목록 (필드가 없으면 기본 금지어를 쓴다 · 선생님이 빈 배열 []로 저장한 방은 그대로 비운다)
@@ -4409,6 +4457,10 @@
             // 열 때마다 음악 목록을 새로 그려 '➕ 음악 추가하기'와 우리 반 음악이 항상 보이게 한다
             if (!panel.classList.contains('hidden') && typeof renderBgmSelectOptions === 'function') {
                 renderBgmSelectOptions();
+            }
+            // 1인당 소원 개수 선택창도 지금 방 설정에 맞춰 다시 그린다
+            if (!panel.classList.contains('hidden') && typeof renderWishLimitControl === 'function') {
+                renderWishLimitControl();
             }
         }
 
@@ -6695,6 +6747,8 @@
             // 강사가 정한 채팅 켜기/끄기·금지어를 화면에 반영한다
             if (typeof applyChatAvailability === 'function') applyChatAvailability();
             if (typeof renderBannedWordsList === 'function') renderBannedWordsList();
+            // 1인당 소원 개수 선택창을 지금 방 설정에 맞춰 채운다 (강사 화면)
+            if (typeof renderWishLimitControl === 'function') renderWishLimitControl();
             if (typeof updateCloudStatusBanner === 'function') updateCloudStatusBanner();
             checkOrientationGuard();
 
@@ -6927,6 +6981,72 @@
             }
         }
 
+        // ---- 1인당 소원 개수 (강사 설정 · 기본 5) ----
+        //   · 화면(학생)에는 몇 개 썼는지 표시하지 않는다. 넘었을 때 안내 문구만 띄운다.
+        //   · 강사가 바꾸면 방 문서(maxWishesPerUser)에 저장되어 학생 화면에도 바로 적용된다.
+        const WISH_LIMIT_MIN = 1;
+        const WISH_LIMIT_MAX = 30;
+        const WISH_LIMIT_DEFAULT = 5;
+
+        function currentWishLimit() {
+            const v = Number(window.appState.maxWishesPerUser);
+            if (!Number.isFinite(v) || v < WISH_LIMIT_MIN) return WISH_LIMIT_DEFAULT;
+            return Math.min(WISH_LIMIT_MAX, Math.round(v));
+        }
+        window.currentWishLimit = currentWishLimit;
+
+        function buildWishLimitOptions() {
+            const sel = document.getElementById('wish-limit-select');
+            if (!sel || sel.dataset.built === '1') return sel;
+            let html = '';
+            for (let n = WISH_LIMIT_MIN; n <= WISH_LIMIT_MAX; n++) {
+                html += '<option value="' + n + '">🙋 1인 ' + n + '개</option>';
+            }
+            sel.innerHTML = html;
+            sel.dataset.built = '1';
+            return sel;
+        }
+
+        function renderWishLimitControl() {
+            const sel = buildWishLimitOptions();
+            if (!sel) return;
+            const v = currentWishLimit();
+            sel.value = String(v);
+            sel.title = '한 사람이 달 수 있는 소원 개수: ' + v + '개 (학생 화면에 바로 적용)';
+        }
+        window.renderWishLimitControl = renderWishLimitControl;
+
+        // 강사가 1인당 소원 개수를 바꾼다 → 방 문서로 저장되어 학생 화면에도 바로 적용된다
+        function changeWishLimit(value) {
+            if (!isTeacherViewer()) {
+                if (typeof showToast === 'function') showToast('소원 개수 설정은 선생님만 바꿀 수 있어요.', 3000);
+                renderWishLimitControl();
+                return;
+            }
+            const n = Number(value);
+            const prev = currentWishLimit();
+            const v = Number.isFinite(n) ? Math.min(WISH_LIMIT_MAX, Math.max(WISH_LIMIT_MIN, Math.round(n))) : WISH_LIMIT_DEFAULT;
+            window.appState.maxWishesPerUser = v;
+            renderWishLimitControl();
+            if (typeof showToast === 'function') {
+                showToast('🙋 이제 한 사람이 소원을 ' + v + '개까지 달 수 있어요.', 3200);
+            }
+            if (typeof window.syncRoomStateToCloud !== 'function') return;
+            // 서버에 저장해야 학생 화면에도 적용된다. 저장에 실패하면 선택을 되돌리고 알린다.
+            const saved = window.syncRoomStateToCloud({ maxWishesPerUser: v });
+            if (saved && typeof saved.then === 'function') {
+                saved.then((ok) => {
+                    if (ok || window.__soloMode) return;
+                    window.appState.maxWishesPerUser = prev;
+                    renderWishLimitControl();
+                    if (typeof showToast === 'function') {
+                        showToast('소원 개수를 저장하지 못했어요. 연결을 확인한 뒤 다시 시도해 주세요.', 5000);
+                    }
+                });
+            }
+        }
+        window.changeWishLimit = changeWishLimit;
+
         // ---- 금지어 ----
         // 띄어쓰기·보이지 않는 문자·대소문자를 지우고 비교한다 ("바 보"로도 "바보"를 못 쓰게)
         function normalizeForBanCheck(text) {
@@ -6947,7 +7067,14 @@
         }
         window.findBannedWord = findBannedWord;
 
-        function handleSendMessage(e) {
+        // 화면에 있는 나무 소원 중 내가 쓴 개수 (서버 쪽 계산을 못 쓸 때의 대비책)
+        function countMyWishesOnScreen() {
+            const uid = window.appState.userId || '';
+            const list = Array.isArray(window.treeWishes) ? window.treeWishes : [];
+            return list.filter((w) => w && w.authorUid && w.authorUid === uid).length;
+        }
+
+        async function handleSendMessage(e) {
             if (e) e.preventDefault();
             const input = document.getElementById('wish-input');
             if (!input) return;
@@ -6978,6 +7105,29 @@
                 if (typeof showToast === 'function') showToast('글이 너무 길어 올릴 수 없어요. 조금 줄여 주세요.', 3600);
                 input.focus();
                 return;
+            }
+
+            // 소원은 1인당 최대 5개 (개수는 화면에 표시하지 않고, 넘으면 안내만 한다)
+            //   · 내가 쓴 소원을 지우면 개수가 줄어 다시 달 수 있다
+            if (!isChat) {
+                if (window.__wishLimitChecking) return;
+                window.__wishLimitChecking = true;
+                let myWishCount = 0;
+                try {
+                    myWishCount = (typeof window.countMyWishesInRoom === 'function')
+                        ? await window.countMyWishesInRoom()
+                        : countMyWishesOnScreen();
+                } finally {
+                    window.__wishLimitChecking = false;
+                }
+                const wishLimit = (typeof currentWishLimit === 'function') ? currentWishLimit() : (window.WISH_LIMIT_PER_PERSON || 5);
+                if (myWishCount >= wishLimit) {
+                    if (typeof showToast === 'function') {
+                        showToast('소원은 1인당 최대 ' + wishLimit + '개까지 달 수 있어요. 기존 소원을 삭제하면 새로 작성할 수 있어요.', 4200);
+                    }
+                    input.focus();
+                    return;
+                }
             }
 
             input.value = '';
@@ -8445,7 +8595,7 @@
 
         // 카톡·인앱 브라우저가 옛 index.html을 캐시해 두면 참여자·기능이 달라 보인다.
         // 화면에 들어온 뒤 version.json을 '캐시 없이' 한 번 받아 보고, 다르면 새로고침 버튼을 띄운다.
-        const APP_BUILD = '2026-11-30-02';
+        const APP_BUILD = '2026-12-01-01';
         let versionCheckedAt = 0;
 
         async function checkForNewVersion(force) {

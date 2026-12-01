@@ -4,7 +4,7 @@ rules_version = '2';
 // 크리스마스 소원 나무 — 수업 방(rooms) 구조 보안 규칙
 //
 // 저장 위치
-//   artifacts/{appId}/public/data/rooms/{roomId}                  ← 수업 방 문서(이름·테마·음악·강사 정보·채팅 설정·금지어·종료)
+//   artifacts/{appId}/public/data/rooms/{roomId}                  ← 수업 방 문서(이름·테마·음악·강사 정보·채팅 설정·1인당 소원 개수·금지어·종료)
 //   artifacts/{appId}/public/data/rooms/{roomId}/audio_chunks/{id}← 우리 반 음악 파일 조각(최대 5MB를 384KB씩)
 //   artifacts/{appId}/public/data/rooms/{roomId}/players/{uid}    ← 참가자 캐릭터(자기 문서만)
 //   artifacts/{appId}/public/data/rooms/{roomId}/wishes/{id}      ← 하늘로 띄운 소원 풍등
@@ -33,6 +33,9 @@ rules_version = '2';
 //
 // 2026-11-29 정리: 소원(wishes·tree_wishes)·채팅·음악 검사를 함수로 모아 중복을 없앴습니다.
 //   규칙이 허용하는 범위는 이전과 같습니다(더 넓히지도, 좁히지도 않음).
+// 2026-12-01 추가: 1인당 소원 개수(maxWishesPerUser, 1~30 정수)를 강사 설정에서 바꿀 수 있게
+//   방 문서 update 허용 목록에 넣었습니다. 값이 없으면 앱이 기본 5개로 봅니다.
+//   비서실(digang_office_*) 4개 컬렉션 허용은 그대로 둡니다.
 // =============================================================
 
 service cloud.firestore {
@@ -70,6 +73,14 @@ service cloud.firestore {
     // 채팅 켜기/끄기 값은 없거나 bool
     function validChatEnabled(d) {
       return !('chatEnabled' in d) || d.chatEnabled is bool;
+    }
+
+    // 1인당 소원 개수는 없거나(기본 5) 1~30 사이 정수
+    function validMaxWishesPerUser(d) {
+      return !('maxWishesPerUser' in d)
+        || (d.maxWishesPerUser is int
+            && d.maxWishesPerUser >= 1
+            && d.maxWishesPerUser <= 30);
     }
 
     // 소원 카드·풍등은 모양이 같다: 쓴 사람 이름·uid·글·시각
@@ -127,6 +138,7 @@ service cloud.firestore {
         && request.resource.data.bgm in ['xmas', 'tangled', 'wind', 'off']
         && request.resource.data.showAiFriends is bool
         && validChatEnabled(request.resource.data)
+        && validMaxWishesPerUser(request.resource.data)
         && validBannedWords(request.resource.data)
         && request.resource.data.createdAt is int
         && request.resource.data.createdAt > 1700000000000;   // 2023년 이후(초 단위·문자열 저장 방지)
@@ -136,7 +148,7 @@ service cloud.firestore {
       allow update: if signedIn()
         && (request.auth.uid == resource.data.ownerUid || request.auth.uid in resource.data.teacherUids)
         && request.resource.data.diff(resource.data).affectedKeys()
-             .hasOnly(['title', 'theme', 'bgm', 'bgmSeq', 'showAiFriends', 'chatEnabled', 'bannedWords', 'updatedAt',
+             .hasOnly(['title', 'theme', 'bgm', 'bgmSeq', 'showAiFriends', 'chatEnabled', 'maxWishesPerUser', 'bannedWords', 'updatedAt',
                        'customTracks', 'bgmCustomUrl', 'ended', 'endedAt'])
         && request.resource.data.title is string
         && request.resource.data.title.size() <= 120
@@ -144,6 +156,7 @@ service cloud.firestore {
         && validBgm(request.resource.data.bgm)
         && request.resource.data.showAiFriends is bool
         && validChatEnabled(request.resource.data)
+        && validMaxWishesPerUser(request.resource.data)
         && validBannedWords(request.resource.data)
         // 우리 반 음악 목록: 최대 10곡
         && (!('customTracks' in request.resource.data)
